@@ -480,14 +480,16 @@ def out_of_range(row):
 
 
 def split_future_purchases(rows, today):
-    """(se cargan, vencidas) de las compras a futuro con saldo: decision del usuario, solo las no vencidas."""
-    load, expired = [], []
+    """(se cargan, vencidas con saldo, sin saldo) de las compras a futuro: decision del usuario, solo las de saldo y no
+    vencidas. 28-nov: las de saldo 0 tampoco se cargan, pero se devuelven para listarlas."""
+    load, expired, settled = [], [], []
     for row in rows:
         if parse_decimal(row.get("saldo_kilos")) <= 0:
+            settled.append(row)
             continue
         delivery = parse_date(row.get("fecha_entrega"))
         (load if delivery is not None and delivery >= today else expired).append(row)
-    return load, expired
+    return load, expired, settled
 
 
 def quota_announcements(rows):
@@ -1563,7 +1565,7 @@ def load_annulment_locks(cur, agency_id, desde):
 
 def load_future_purchases(cur, agency_id, admin_user_id, today):
     """COMPRAS A FUTURO con saldo y entrega no vencida (decision del usuario); las vencidas solo se listan."""
-    load, expired = split_future_purchases(read_csv("compras_a_futuro_migrar.csv"), today)
+    load, expired, settled = split_future_purchases(read_csv("compras_a_futuro_migrar.csv"), today)
     cur.execute("SELECT identificacion, primer_nombre, primer_apellido, tipo, direccion FROM terceros"
                 " WHERE identificacion = ANY(%s)", ([s(r, "cedula") for r in load],))
     growers = {r[0]: r[1:] for r in cur.fetchall()}
@@ -1591,10 +1593,13 @@ def load_future_purchases(cur, agency_id, admin_user_id, today):
              parse_decimal(row["prbcps"]), admin_user_id, agency_id, number, s(row, "cedula")),
         )
         inserted += cur.rowcount
-    print(f"  compras a futuro: {inserted} cargadas (saldo y entrega vigente); {len(expired)} vencidas no se cargan.")
-    for row in expired:
-        print(f"    vencida: anuncio {s(row, 'anuncio')}, cedula {s(row, 'cedula')}, saldo {s(row, 'saldo_kilos')} kg,"
-              f" entrega {s(row, 'fecha_entrega')[:10]}")
+    print(f"  compras a futuro: {inserted} cargadas (saldo y entrega vigente); {len(expired)} vencidas y"
+          f" {len(settled)} sin saldo no se cargan.")
+    for label, group in (("vencida", expired), ("sin saldo", settled)):
+        for row in group:
+            print(f"    {label}: Id {s(row, 'id_access') or '?'}, anuncio {s(row, 'anuncio')}, cedula {s(row, 'cedula')},"
+                  f" anunciados {s(row, 'kilos_anunciados')} kg, saldo {s(row, 'saldo_kilos')} kg,"
+                  f" entrega {s(row, 'fecha_entrega')[:10]}")
 
 
 def load_quota_announcements(cur, agency_id):
