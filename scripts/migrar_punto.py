@@ -139,6 +139,17 @@ def corrections_for(rows, point):
 UNPAID = "SIN PAGO"
 
 
+def unknown_payment_state(row):
+    """28-nov (Sandona): Forma_de_Pago vacia en Access no se supone VALIDA ni ANULADA. Se lista y detiene la carga; se
+    resuelve con correcciones.csv ("corregir", campo Forma_de_Pago), que read_csv ya aplico a la fila."""
+    if s(row, "forma_de_pago") in ("VALIDA", "ANULADA"):
+        return False
+    note_stop("Compra con Forma_de_Pago vacia o desconocida en Access (se corrige con correcciones.csv)",
+              f"Id {s(row, 'id_access') or '?'}, factura {s(row, 'factura')}, {s(row, 'fecha_compra')[:10]}, Forma_de_Pago"
+              f" {s(row, 'forma_de_pago')!r}, kilos netos {s(row, 'kilos_netos')}, neto {s(row, 'neto_a_pagar')}")
+    return True
+
+
 def unknown_product(row, product_by_code):
     """28-nov (Yacuanquer): la compra trae un codigo que no esta en PRODUCTO. No se inventa uno: se lista y detiene."""
     if s(row, "cod_prod") in product_by_code:
@@ -972,7 +983,7 @@ def load_purchases(cur, agency_id, admin_user_id, desde):
             note_stop("Compra con un porcentaje que no cabe en la base",
                          (invoice_number, {c: s(row, c) for c in bad}))
             continue
-        if unknown_product(row, product_by_code):
+        if unknown_payment_state(row) or unknown_product(row, product_by_code):
             continue
         values = common_values(row, invoice_number, grower)
         if husk_purchase(row):
