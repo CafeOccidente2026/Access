@@ -415,10 +415,12 @@ def check_future_purchases():
         {"anuncio": "2", "saldo_kilos": "50.0", "fecha_entrega": "2026-11-09 00:00:00"},
         {"anuncio": "3", "saldo_kilos": "0.0", "fecha_entrega": "2027-01-01 00:00:00"},
     ]
-    load, expired = split_future_purchases(rows, date(2026, 11, 9))
+    load, expired, settled = split_future_purchases(rows, date(2026, 11, 9))
     # Decision del usuario: solo las que tienen saldo y no estan vencidas; las vencidas se listan.
     assert [r["anuncio"] for r in load] == ["2"]
     assert [r["anuncio"] for r in expired] == ["1"]
+    # 28-nov (Santa Maria): las de saldo 0 tampoco se cargan, pero se listan; ninguna se omite en silencio.
+    assert [r["anuncio"] for r in settled] == ["3"]
 
 
 def check_quotas():
