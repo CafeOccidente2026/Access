@@ -151,12 +151,17 @@ def unknown_payment_state(row):
 
 
 def unknown_product(row, product_by_code):
-    """28-nov (Yacuanquer): la compra trae un codigo que no esta en PRODUCTO. No se inventa uno: se lista y detiene."""
+    """28-nov (Yacuanquer): la compra trae un codigo que no esta en PRODUCTO. No se inventa uno: una VALIDA se lista y
+    detiene la carga; una ANULADA se carga tal cual, sin producto (opcion A, V36), y se avisa."""
     if s(row, "cod_prod") in product_by_code:
         return False
-    note_stop("Compra con un codigo de producto que no esta en PRODUCTO",
-              f"Id {s(row, 'id_access') or '?'}, factura {s(row, 'factura')}, {s(row, 'fecha_compra')[:10]}, cod_prod"
+    detail = (f"Id {s(row, 'id_access') or '?'}, factura {s(row, 'factura')}, {s(row, 'fecha_compra')[:10]}, cod_prod"
               f" {s(row, 'cod_prod')!r}, {s(row, 'forma_de_pago')}, kilos netos {s(row, 'kilos_netos')}")
+    if s(row, "forma_de_pago") == "ANULADA":
+        note_discard("Compra ANULADA con un codigo de producto que no esta en PRODUCTO (se carga sin producto, V36)",
+                     detail)
+        return False
+    note_stop("Compra con un codigo de producto que no esta en PRODUCTO", detail)
     return True
 
 
@@ -955,7 +960,7 @@ def load_purchases(cur, agency_id, admin_user_id, desde):
         payment_method, check_number = payment_of(row)
         return (
             parse_date(row["fecha_compra"]), invoice_number, agency_id, fund_by_code[s(row, "fondo")],
-            s(row, "especial"), product_by_code[s(row, "cod_prod")], announcement_number(prefix, s(row, "anuncio")),
+            s(row, "especial"), product_by_code.get(s(row, "cod_prod")), announcement_number(prefix, s(row, "anuncio")),
             parse_date(row["fecha_anuncio"]), parse_decimal(row["pr_base_pc"]),
             s(row, "cedula"), first_name, last_name, grower_type, address, phone, parse_int(row["sacos"]),
             parse_decimal(row["kilos_brutos"]), parse_decimal(row["destare"]), parse_decimal(row["kilos_netos"]),
