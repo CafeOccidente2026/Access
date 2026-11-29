@@ -23,6 +23,7 @@ from migrar_punto import (
     split_parts,
     stop_if_problems,
     unpaid_purchase,
+    unknown_product,
     announcement_number,
     cheque_text,
     control_record_differences,
@@ -299,6 +300,20 @@ def check_single_payment_method():
     STOPS.clear()
 
 
+def check_unknown_product():
+    # 28-nov (Yacuanquer): una compra con un producto que no esta en PRODUCTO (anuladas con Cod_Prod 0) no se inventa
+    # ni hace caer la carga: se lista con su Id de Access y la carga se detiene.
+    STOPS.clear()
+    products = {"0110001000007": 1}
+    row = {"id_access": "900", "factura": "1001", "fecha_compra": "2026-07-15 00:00:00", "cod_prod": "0",
+           "forma_de_pago": "ANULADA", "kilos_netos": "0.0"}
+    assert unknown_product({**row, "cod_prod": "0110001000007"}, products) is False and STOPS == {}
+    assert unknown_product(row, products) is True
+    assert STOPS == {"Compra con un codigo de producto que no esta en PRODUCTO": [
+        "Id 900, factura 1001, 2026-07-15, cod_prod '0', ANULADA, kilos netos 0.0"]}
+    STOPS.clear()
+
+
 def check_exit_without_number():
     # 26-nov (Pasto, opcion A): una salida de Access sin numero de remision ("NOMBRE PRUEBA") se carga con su texto
     # tal cual y sin numero (V35: solo las de Access); se lista y el contador la ignora.
@@ -484,6 +499,7 @@ def main():
     check_growers_by_id_number()
     check_grower_type()
     check_exit_without_number()
+    check_unknown_product()
     check_single_payment_method()
     check_access_annulments()
     check_payments()
