@@ -8,7 +8,7 @@ export interface PurchaseReportRow {
   readonly agencyName: string;
   readonly announcementNumber: string;
   readonly specialType: string;
-  readonly productCode: string;
+  readonly productCode: string | null; // V36: null en una compra anulada de Access sin producto
   readonly productName: string | null;
   readonly purchaseDate: string;
   readonly fundCode: string;
