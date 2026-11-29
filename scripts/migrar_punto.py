@@ -139,6 +139,16 @@ def corrections_for(rows, point):
 UNPAID = "SIN PAGO"
 
 
+def unknown_product(row, product_by_code):
+    """28-nov (Yacuanquer): la compra trae un codigo que no esta en PRODUCTO. No se inventa uno: se lista y detiene."""
+    if s(row, "cod_prod") in product_by_code:
+        return False
+    note_stop("Compra con un codigo de producto que no esta en PRODUCTO",
+              f"Id {s(row, 'id_access') or '?'}, factura {s(row, 'factura')}, {s(row, 'fecha_compra')[:10]}, cod_prod"
+              f" {s(row, 'cod_prod')!r}, {s(row, 'forma_de_pago')}, kilos netos {s(row, 'kilos_netos')}")
+    return True
+
+
 def unpaid_purchase(row):
     """La compra de Access esta marcada "sin_pago" en correcciones.csv (25-nov, opcion A)."""
     fix = CORRECTIONS.get(("compras", s(row, "id_access")))
@@ -961,6 +971,8 @@ def load_purchases(cur, agency_id, admin_user_id, desde):
         if bad:
             note_stop("Compra con un porcentaje que no cabe en la base",
                          (invoice_number, {c: s(row, c) for c in bad}))
+            continue
+        if unknown_product(row, product_by_code):
             continue
         values = common_values(row, invoice_number, grower)
         if husk_purchase(row):
