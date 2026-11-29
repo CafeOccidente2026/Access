@@ -36,7 +36,7 @@ public class PurchaseReportRepository {
             + " AS trusted_name"
             + " FROM (" + PURCHASES + ") c"
             + " JOIN agencias a ON a.id = c.agencia_id JOIN fondos f ON f.id = c.fondo_id"
-            + " JOIN productos pr ON pr.id = c.producto_id"
+            + " LEFT JOIN productos pr ON pr.id = c.producto_id"
             + " LEFT JOIN registros_control rc ON rc.agencia_id = c.agencia_id AND rc.activo"
             + " LEFT JOIN terceros t ON t.identificacion = c.cedula"
             + " LEFT JOIN terceros tf ON tf.identificacion = rc.cedula_fiel";

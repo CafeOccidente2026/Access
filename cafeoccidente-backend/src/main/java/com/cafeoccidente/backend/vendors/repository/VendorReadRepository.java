@@ -33,7 +33,7 @@ public class VendorReadRepository {
             + " p.descuento_financiero AS descuento_financiero, p.retefuente, p.otros_descuentos, p.neto_a_pagar, p.especial,"
             + " pr.codigo AS cod_prod FROM ";
     private static final String PURCHASE_JOINS = " p JOIN agencias a ON a.id = p.agencia_id JOIN fondos f ON f.id = p.fondo_id"
-            + " JOIN productos pr ON pr.id = p.producto_id";
+            + " LEFT JOIN productos pr ON pr.id = p.producto_id";
 
     /** COMPRAS como union de las 3 tablas, en una constante fija (S2077: nada del request entra al SQL).
      *  Kilos_Verdes solo existe en Cafe Verde; Descuento_Fro es la merma en Verde y Pasilla; PorcAlmSana en

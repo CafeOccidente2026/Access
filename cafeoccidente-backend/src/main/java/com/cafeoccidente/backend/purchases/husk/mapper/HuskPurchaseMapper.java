@@ -1,5 +1,6 @@
 package com.cafeoccidente.backend.purchases.husk.mapper;
 
+import com.cafeoccidente.backend.purchases.shared.entity.ProductCode;
 import com.cafeoccidente.backend.controlrecord.entity.ControlRecord;
 import com.cafeoccidente.backend.purchases.husk.dto.HuskPurchaseResponse;
 import com.cafeoccidente.backend.purchases.husk.entity.HuskPurchase;
@@ -22,7 +23,7 @@ public class HuskPurchaseMapper {
                 purchase.getFund().getId(),
                 purchase.getFund().getCode(),
                 purchase.getSpecialType(),
-                purchase.getProductCode().getCode(),
+                ProductCode.codeOf(purchase.getProductCode()),
                 purchase.getAnnouncementNumber(),
                 purchase.getAnnouncementDate(),
                 purchase.getBasePriceDryLoad(),

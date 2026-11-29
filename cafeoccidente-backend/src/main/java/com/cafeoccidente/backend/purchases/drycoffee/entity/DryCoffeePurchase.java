@@ -57,8 +57,9 @@ public class DryCoffeePurchase implements SellerFields {
     @Column(name = "especial", nullable = false)
     private String specialType;
 
+    /** Null solo en una compra ANULADA de Access cuyo Cod_Prod no esta en PRODUCTO (V36). */
     @ManyToOne
-    @JoinColumn(name = "producto_id", nullable = false)
+    @JoinColumn(name = "producto_id")
     private ProductCode productCode;
 
     @Column(name = "numero_anuncio", nullable = false)
