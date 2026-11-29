@@ -3,7 +3,7 @@ Check del armado de remesas de cargar_remesas_access.py (sin BD ni framework):
 python scripts/test_cargar_remesas_access.py
 """
 
-from cargar_remesas_access import load_sql, mixed_remittances, plan_remittances, remittance_note
+from cargar_remesas_access import corrected_purchases, load_sql, mixed_remittances, plan_remittances, remittance_note
 
 
 def row(factura, remision, plano="t", fondo="RP", fecha="2026-01-17 00:00:00", estado="VALIDA", kilos="30.0"):
@@ -54,10 +54,21 @@ def main():
         ([row("1", "TA1", kilos="0"), row("5", "TA9")], "TA1", "sin kilos"),
         ([row("1", "TA1"), row("1", "TA2"), row("5", "TA9")], "TA2", "repetida"),
         ([row("1", "", plano="t"), row("5", "TA9")], "(sin numero)", "sin numero"),
+        # 28-nov (Sandona): Forma_de_Pago vacia no se toma como anulada ni como valida.
+        ([row("1", "TA1", estado=""), row("5", "TA9")], "TA1", "Forma_de_Pago vacia"),
     ]:
         plan, _, held = plan_remittances(bad)
         assert "TA9" in plan and number not in plan, (expected, plan)
         assert any(expected in reason for reason in held[number]), (expected, held)
+
+    # 28-nov: con --correcciones, la Forma_de_Pago corregida en correcciones.csv cuenta como en migrar_punto.py.
+    fixed = corrected_purchases([{**row("1", "TA1", estado=""), "id_access": "77"}, {**row("5", "TA9"), "id_access": "78"}],
+                                [{"punto": "Prueba", "tabla": "COMPRAS", "id_access": "77", "accion": "corregir",
+                                  "campo": "Forma_de_Pago", "valor": "VALIDA", "motivo": "prueba",
+                                  "confirmado_por": "Prueba"}], "Prueba")
+    plan, _, held = plan_remittances(fixed)
+    assert held == {} and plan["TA1"]["facturas"] == [1] and "anuladas" not in plan["TA1"]
+    assert corrected_purchases(fixed, [], "Prueba") == fixed
     print("OK")
 
 

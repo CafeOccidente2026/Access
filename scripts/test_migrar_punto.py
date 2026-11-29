@@ -24,6 +24,7 @@ from migrar_punto import (
     stop_if_problems,
     unpaid_purchase,
     unknown_product,
+    unknown_payment_state,
     announcement_number,
     cheque_text,
     control_record_differences,
@@ -314,6 +315,25 @@ def check_unknown_product():
     STOPS.clear()
 
 
+def check_unknown_payment_state():
+    # 28-nov (Sandona): una compra con Forma_de_Pago vacia en Access no se supone VALIDA ni ANULADA: se lista y la carga
+    # se detiene, salvo que correcciones.csv la corrija ("corregir", campo Forma_de_Pago).
+    STOPS.clear()
+    row = {"id_access": "901", "factura": "1002", "fecha_compra": "2026-05-24 00:00:00", "forma_de_pago": "",
+           "kilos_netos": "1.0", "neto_a_pagar": "19542"}
+    assert unknown_payment_state({**row, "forma_de_pago": "VALIDA"}) is False
+    assert unknown_payment_state({**row, "forma_de_pago": "ANULADA"}) is False and STOPS == {}
+    assert unknown_payment_state(row) is True
+    assert STOPS == {"Compra con Forma_de_Pago vacia o desconocida en Access (se corrige con correcciones.csv)": [
+        "Id 901, factura 1002, 2026-05-24, Forma_de_Pago '', kilos netos 1.0, neto 19542"]}
+    STOPS.clear()
+    fixes = corrections_for([correction(punto="Prueba", tabla="COMPRAS", id_access="901", accion="corregir",
+                                        campo="Forma_de_Pago", valor="VALIDA")], "Prueba")
+    rows = [dict(row)]
+    correct_rows("compras_migrar.csv", rows, fixes)
+    assert unknown_payment_state(rows[0]) is False and STOPS == {}
+
+
 def check_exit_without_number():
     # 26-nov (Pasto, opcion A): una salida de Access sin numero de remision ("NOMBRE PRUEBA") se carga con su texto
     # tal cual y sin numero (V35: solo las de Access); se lista y el contador la ignora.
@@ -500,6 +520,7 @@ def main():
     check_grower_type()
     check_exit_without_number()
     check_unknown_product()
+    check_unknown_payment_state()
     check_single_payment_method()
     check_access_annulments()
     check_payments()
