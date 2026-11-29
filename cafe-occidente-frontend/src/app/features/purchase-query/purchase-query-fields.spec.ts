@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PurchaseFormContent } from '../../core/models/purchase-form-content.model';
 import content from '../../../../public/assets/data/purchase-query.json';
 import { fillQueryContent } from './purchase-query-fields';
-import { GREEN, HUSK, MIXED, detail } from './purchase-query.testing';
+import { DRY, GREEN, HUSK, MIXED, detail } from './purchase-query.testing';
 
 const base = content as unknown as PurchaseFormContent;
 
@@ -70,5 +70,11 @@ describe('fillQueryContent (RF-26: all the data of the purchase, read only)', ()
     expect(value(husk, 'factor')).toBe(48);
     expect(value(husk, 'basePriceDryLoad')).toBe(1546900);
     expect(value(husk, 'greenKg')).toBe('');
+  });
+
+  it('V36 (Yacuanquer): an annulled purchase from Access without product shows the code empty', () => {
+    const filled = fillQueryContent(base, detail({ status: 'ANULADA', purchase: { ...DRY, productCode: null, productName: null } }));
+
+    expect(value(filled, 'productCode')).toBe('');
   });
 });

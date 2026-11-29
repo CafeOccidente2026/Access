@@ -60,7 +60,7 @@ export interface HuskPurchaseResponse {
   readonly agencyName: string;
   readonly fundCode: string;
   readonly specialType: string;
-  readonly productCode: string;
+  readonly productCode: string | null; // V36: null en una compra anulada de Access sin producto
   readonly announcementNumber: string;
   readonly announcementDate: string;
   readonly basePriceDryLoad: number;

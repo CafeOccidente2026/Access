@@ -87,9 +87,9 @@ export function buildBeneficiaryDoc(
       if (several) {
         body.push(span({ text: `${text.cedula}   ${formatThousands(idNumber)}   ${fullName(group[0])}`, bold: true }));
       }
-      for (const [code, products] of groupBy(group, (r) => r.productCode)) {
+      for (const [code, products] of groupBy(group, (r) => r.productCode ?? '')) {
         products.forEach((r) => body.push(line(r)));
-        body.push(totals(fill(text.productSum, { code }), products, lead));
+        body.push(totals(fill(text.productSum, { code }).trimEnd(), products, lead));
       }
     }
     if (summary || several) {

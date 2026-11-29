@@ -302,17 +302,23 @@ def check_single_payment_method():
 
 
 def check_unknown_product():
-    # 28-nov (Yacuanquer): una compra con un producto que no esta en PRODUCTO (anuladas con Cod_Prod 0) no se inventa
-    # ni hace caer la carga: se lista con su Id de Access y la carga se detiene.
+    # 28-nov (Yacuanquer): una compra con un producto que no esta en PRODUCTO no se inventa ni hace caer la carga. Una
+    # VALIDA se lista y la carga se detiene; una ANULADA (opcion A, V36) se carga tal cual, sin producto, y se avisa.
     STOPS.clear()
+    DISCARDED.clear()
     products = {"0110001000007": 1}
     row = {"id_access": "900", "factura": "1001", "fecha_compra": "2026-07-15 00:00:00", "cod_prod": "0",
-           "forma_de_pago": "ANULADA", "kilos_netos": "0.0"}
+           "forma_de_pago": "VALIDA", "kilos_netos": "10.0"}
     assert unknown_product({**row, "cod_prod": "0110001000007"}, products) is False and STOPS == {}
     assert unknown_product(row, products) is True
     assert STOPS == {"Compra con un codigo de producto que no esta en PRODUCTO": [
-        "Id 900, factura 1001, 2026-07-15, cod_prod '0', ANULADA, kilos netos 0.0"]}
+        "Id 900, factura 1001, 2026-07-15, cod_prod '0', VALIDA, kilos netos 10.0"]}
     STOPS.clear()
+    annulled = {**row, "forma_de_pago": "ANULADA", "kilos_netos": "0.0"}
+    assert unknown_product(annulled, products) is False and STOPS == {}
+    assert DISCARDED == {"Compra ANULADA con un codigo de producto que no esta en PRODUCTO (se carga sin producto, V36)": [
+        "Id 900, factura 1001, 2026-07-15, cod_prod '0', ANULADA, kilos netos 0.0"]}
+    DISCARDED.clear()
 
 
 def check_unknown_payment_state():

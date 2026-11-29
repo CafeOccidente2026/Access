@@ -39,6 +39,16 @@ public class ProductCode {
     @Column(name = "nombre")
     private String name;
 
+    /** Codigo del producto de una compra; null si la compra no tiene (anulada de Access con Cod_Prod 0, V36). */
+    public static String codeOf(ProductCode product) {
+        return product == null ? null : product.getCode();
+    }
+
+    /** Nombre del producto de una compra; null si la compra no tiene producto (V36) o el producto no tiene nombre. */
+    public static String nameOf(ProductCode product) {
+        return product == null ? null : product.getName();
+    }
+
     /** Q15: el Factor no puede superar el umbral de cafes especiales del Registro de Control (V14). */
     @Column(name = "aplica_umbral_especiales", nullable = false)
     private boolean appliesSpecialtyThreshold;
