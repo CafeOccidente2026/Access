@@ -104,4 +104,11 @@ describe('beneficiary reports', () => {
       expect(size, report.pdfTitle).toBeGreaterThan(1000);
     }
   });
+
+  it('V36 (Yacuanquer): an annulled purchase without product sums without code, never "Suma null"', () => {
+    const lines = table('beneficiary', [{ ...row('99374104', 1, 0, 0), productCode: null }]).table.body
+      .map((r) => texts(r as unknown[]));
+
+    expect(lines.filter((l) => String(l[0]).startsWith('Suma')).map((l) => l[0])).toEqual(['Suma', 'Suma total']);
+  });
 });
