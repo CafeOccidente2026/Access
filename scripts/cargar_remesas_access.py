@@ -20,15 +20,14 @@ import argparse
 import csv
 import datetime
 import pathlib
-import subprocess
 from collections import OrderedDict
 
-from migrar_punto import canonical_access_value, correct_rows, corrections_for, keeps_purchase
+import bd
+from migrar_punto import LOAD_USER, canonical_access_value, correct_rows, corrections_for, keeps_purchase
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "docs" / "legacy-postgres-reference" / "eltambo"
-CONTAINER = "cafeoccidente-postgres"
-CREATOR = "admin"
+CREATOR = LOAD_USER
 # Compras que puede tener una remesa de Access: la pasilla de Access va a compras_pasilla (6c).
 PURCHASES = ("SELECT agencia_id, numero_factura, fondo_id, estado, kilos_netos, remesa_id FROM compras_cafe_seco"
              " UNION ALL SELECT agencia_id, numero_factura, fondo_id, estado, kilos_netos, remesa_id"
@@ -121,17 +120,11 @@ def mixed_remittances(plan):
 
 def psql(base, sql):
     # El SQL va por la entrada estandar: con muchas remesas (94 en El Tambo) no cabe en la linea de comandos de Windows.
-    cmd = ["docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres", "-d", base, "-At", "-F", "|",
-           "-v", "ON_ERROR_STOP=1", "-f", "-"]
-    return subprocess.run(cmd, check=True, capture_output=True, text=True, input=sql, encoding="utf-8").stdout.strip()
+    return bd.psql(base, sql)
 
 
 def backup(base):
-    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    target = ROOT / "docs" / "respaldos-bd" / f"{base}_antes_remesas_access_{stamp}.dump"
-    with target.open("wb") as out:
-        subprocess.run(["docker", "exec", CONTAINER, "pg_dump", "-U", "postgres", "-Fc", base], check=True, stdout=out)
-    return target
+    return bd.dump(base, "remesas_access")
 
 
 def check_database(base, agency, plan):

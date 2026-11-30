@@ -18,11 +18,10 @@ Es un script de datos de un ambiente: nunca va en Flyway. Idempotente.
 
 import argparse
 import csv
-import os
 from datetime import date
 
-import psycopg2
 
+import bd
 from migrar_punto import (BACKEND_DIR, backup, dotenv_values, fixed_by_agency, normal_remission_last,
                           set_remission_counter)
 
@@ -72,10 +71,7 @@ def adjust_remission_counters(cur, fixed=None):
 
 
 def connect(base):
-    env = dotenv_values(BACKEND_DIR / ".env")
-    return psycopg2.connect(host="localhost", port=5433, dbname=base,
-                            user=os.environ.get("DB_USER") or env["DB_USER"],
-                            password=os.environ.get("DB_PASSWORD") or env["DB_PASSWORD"])
+    return bd.connect(base, dotenv_values(BACKEND_DIR / ".env"))
 
 
 def main():

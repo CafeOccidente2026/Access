@@ -126,6 +126,10 @@ docker compose down -v
 
 ## 4. Despliegue (producción)
 
+> **Producción en DigitalOcean** (Droplet + Managed PostgreSQL, respaldos en Spaces y carga definitiva de Access):
+> `deploy/digitalocean/` y la guía `docs/despliegue-digitalocean.md`. Lo de abajo es la instalación con la base en un
+> contenedor (un servidor propio o la intranet).
+
 Todo está en `deploy/`. Corre en cualquier Linux con Docker y Docker Compose. Solo Caddy queda
 expuesto (80 y 443): sirve la web, manda `/api` al backend y hace el HTTPS. La base y el backend
 no publican puertos.

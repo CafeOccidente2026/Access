@@ -34,7 +34,6 @@ import os
 import re
 import unicodedata
 import secrets
-import subprocess
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -44,8 +43,12 @@ import psycopg2
 import psycopg2.extras
 from dotenv import dotenv_values
 
+import bd
+
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND_DIR = ROOT / "cafeoccidente-backend"
+# Usuario de la web que queda como creador de lo cargado: el Administrador inicial (ADMIN_USERNAME del servidor).
+LOAD_USER = os.environ.get("USUARIO_CARGA", "admin")
 DATA_DIR = ROOT / "docs" / "legacy-postgres-reference" / "eltambo"
 
 DISCARDED = {}
@@ -1713,12 +1716,8 @@ def ensure_admin_eltambo(cur, agency_id):
 # ---------- main ----------
 
 def backup(base, label="migrar_punto"):
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    target = ROOT / "docs" / "respaldos-bd" / f"{base}_antes_{label}_{stamp}.dump"
-    with target.open("wb") as out:
-        subprocess.run(["docker", "exec", "cafeoccidente-postgres", "pg_dump", "-U", "postgres", "-Fc", base],
-                       check=True, stdout=out)
-    return target
+    """Respaldo antes de cambiar la base (local o remota, ver bd.py)."""
+    return bd.dump(base, label)
 
 
 def print_excluded():
@@ -1755,14 +1754,13 @@ def main():
     env = dotenv_values(BACKEND_DIR / ".env")
     if args.aplicar:
         print(f"Respaldo: {backup(args.base)}")
-    conn = psycopg2.connect(host="localhost", port=5433, dbname=args.base, user=env["DB_USER"],
-                            password=env["DB_PASSWORD"])
+    conn = bd.connect(args.base, env)
     try:
         with conn.cursor() as cur:
             print(f"Parte A - {DATA_DIR}" + (f" (desde {args.desde})" if args.desde else ""))
             agency_id, agency_name = load_agency(cur)
             print(f"  Agencia '{agency_name}' id={agency_id}")
-            cur.execute("SELECT id FROM usuarios WHERE usuario = 'admin'")
+            cur.execute("SELECT id FROM usuarios WHERE usuario = %s", (LOAD_USER,))
             admin_user_id = cur.fetchone()[0]
             load_control_record(cur, agency_id, admin_user_id)
             load_growers(cur)

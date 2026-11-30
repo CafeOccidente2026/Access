@@ -13,10 +13,9 @@ Es un script de datos de un ambiente: nunca va en Flyway. Idempotente: solo toca
 """
 
 import argparse
-import os
 
-import psycopg2
 
+import bd
 from migrar_punto import BACKEND_DIR, backup, dotenv_values
 
 # Tablas que guardan el numero de anuncio de display ("PREFIJO-numero").
@@ -46,10 +45,7 @@ def without_prefix(cur):
 
 
 def connect(base):
-    env = dotenv_values(BACKEND_DIR / ".env")
-    return psycopg2.connect(host="localhost", port=5433, dbname=base,
-                            user=os.environ.get("DB_USER") or env["DB_USER"],
-                            password=os.environ.get("DB_PASSWORD") or env["DB_PASSWORD"])
+    return bd.connect(base, dotenv_values(BACKEND_DIR / ".env"))
 
 
 def main():
