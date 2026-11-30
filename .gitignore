@@ -52,6 +52,10 @@ target/
 *.iml
 
 docs/
+# 30-nov: de docs/ solo se sube la guia de despliegue; lo demas (respaldos, CSV, VBA) sigue local.
+!/docs/
+/docs/*
+!/docs/despliegue-digitalocean.md
 .env 
 .idea/ 
 requerimientos_del_sistema
@@ -59,3 +63,7 @@ __pycache__/
 
 # Respaldos de produccion (datos reales)
 deploy/respaldos/
+
+# Produccion en DigitalOcean: claves y certificado de la base, nunca en git
+.env.prod
+deploy/digitalocean/certs/
