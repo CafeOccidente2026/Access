@@ -15,15 +15,13 @@ Uso:
 """
 import argparse
 import csv
-import datetime
 import pathlib
-import subprocess
 
+import bd
 from cargar_remesas_access import agency_id
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "docs" / "legacy-postgres-reference" / "eltambo"
-CONTAINER = "cafeoccidente-postgres"
 ZONE = "America/Bogota"
 
 
@@ -38,17 +36,11 @@ def values_sql(times):
 
 def psql(base, sql):
     # Por la entrada estandar: con las 904 facturas, la linea de comandos de Windows es demasiado larga.
-    cmd = ["docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres", "-d", base, "-At", "-F", "|",
-           "-v", "ON_ERROR_STOP=1"]
-    return subprocess.run(cmd, input=sql, check=True, capture_output=True, text=True).stdout.strip()
+    return bd.psql(base, sql)
 
 
 def backup(base):
-    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    target = ROOT / "docs" / "respaldos-bd" / f"{base}_antes_fechas_compras_access_{stamp}.dump"
-    with target.open("wb") as out:
-        subprocess.run(["docker", "exec", CONTAINER, "pg_dump", "-U", "postgres", "-Fc", base], check=True, stdout=out)
-    return target
+    return bd.dump(base, "fechas_compras_access")
 
 
 def matches(agency, times):

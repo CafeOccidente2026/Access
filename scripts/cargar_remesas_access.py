@@ -20,15 +20,14 @@ import argparse
 import csv
 import datetime
 import pathlib
-import subprocess
 from collections import OrderedDict
 
-from migrar_punto import canonical_access_value, keeps_purchase
+import bd
+from migrar_punto import LOAD_USER, canonical_access_value, correct_rows, corrections_for, keeps_purchase
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "docs" / "legacy-postgres-reference" / "eltambo"
-CONTAINER = "cafeoccidente-postgres"
-CREATOR = "admin"
+CREATOR = LOAD_USER
 # Compras que puede tener una remesa de Access: la pasilla de Access va a compras_pasilla (6c).
 PURCHASES = ("SELECT agencia_id, numero_factura, fondo_id, estado, kilos_netos, remesa_id FROM compras_cafe_seco"
              " UNION ALL SELECT agencia_id, numero_factura, fondo_id, estado, kilos_netos, remesa_id"
@@ -45,6 +44,13 @@ def agency_id(base, folder):
     if target not in known:
         raise SystemExit(f"La agencia '{raw}' no existe en {base}.")
     return int(known[target])
+
+
+def corrected_purchases(rows, correction_rows, point):
+    """Filas de COMPRAS con las correcciones "corregir" de correcciones.csv del punto, como en migrar_punto.py."""
+    fixed = [dict(r) for r in rows]
+    correct_rows("compras_migrar.csv", fixed, corrections_for(correction_rows, point))
+    return fixed
 
 
 def plan_remittances(rows):
@@ -69,7 +75,10 @@ def plan_remittances(rows):
         if not number:
             held.setdefault("(sin numero)", []).append(f"factura {invoice} remesada sin numero de remesa")
             continue
-        annulled = r["forma_de_pago"] != "VALIDA"
+        if r["forma_de_pago"] not in ("VALIDA", "ANULADA"):
+            # 28-nov (Sandona): vacia no se supone anulada ni valida; se corrige en correcciones.csv (--correcciones).
+            held.setdefault(number, []).append(f"factura {invoice} con Forma_de_Pago vacia en Access")
+        annulled = r["forma_de_pago"] == "ANULADA"
         if not annulled and float(r["kilos_netos"] or 0) <= 0:
             held.setdefault(number, []).append(f"factura {invoice} valida sin kilos")
         remittance = plan.setdefault(number, {"fondo": r["fondo"], "fondos": {}, "fecha": r["fecha_compra"],
@@ -111,17 +120,11 @@ def mixed_remittances(plan):
 
 def psql(base, sql):
     # El SQL va por la entrada estandar: con muchas remesas (94 en El Tambo) no cabe en la linea de comandos de Windows.
-    cmd = ["docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres", "-d", base, "-At", "-F", "|",
-           "-v", "ON_ERROR_STOP=1", "-f", "-"]
-    return subprocess.run(cmd, check=True, capture_output=True, text=True, input=sql, encoding="utf-8").stdout.strip()
+    return bd.psql(base, sql)
 
 
 def backup(base):
-    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    target = ROOT / "docs" / "respaldos-bd" / f"{base}_antes_remesas_access_{stamp}.dump"
-    with target.open("wb") as out:
-        subprocess.run(["docker", "exec", CONTAINER, "pg_dump", "-U", "postgres", "-Fc", base], check=True, stdout=out)
-    return target
+    return bd.dump(base, "remesas_access")
 
 
 def check_database(base, agency, plan):
@@ -188,12 +191,16 @@ def main():
     parser.add_argument("--carpeta", default=str(FOLDER))
     parser.add_argument("--desde", type=datetime.date.fromisoformat)
     parser.add_argument("--aplicar", action="store_true")
+    parser.add_argument("--correcciones", help="correcciones.csv (fuera del repositorio): sus 'corregir' de COMPRAS")
     args = parser.parse_args()
     folder = pathlib.Path(args.carpeta)
     agency = agency_id(args.base, folder)
 
     with (folder / "compras_migrar.csv").open(encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if keeps_purchase(r, args.desde)]
+    if args.correcciones:
+        with open(args.correcciones, encoding="utf-8-sig") as f:
+            rows = corrected_purchases(rows, list(csv.DictReader(f)), folder.name)
     plan, pending, held = plan_remittances(rows)
     if held:
         print(f"Remesas PENDIENTES: no se cargan y se listan ({len(held)}); las demas si se cargan:")

@@ -23,6 +23,8 @@ from migrar_punto import (
     split_parts,
     stop_if_problems,
     unpaid_purchase,
+    unknown_product,
+    unknown_payment_state,
     announcement_number,
     cheque_text,
     control_record_differences,
@@ -299,6 +301,45 @@ def check_single_payment_method():
     STOPS.clear()
 
 
+def check_unknown_product():
+    # 28-nov (Yacuanquer): una compra con un producto que no esta en PRODUCTO no se inventa ni hace caer la carga. Una
+    # VALIDA se lista y la carga se detiene; una ANULADA (opcion A, V36) se carga tal cual, sin producto, y se avisa.
+    STOPS.clear()
+    DISCARDED.clear()
+    products = {"0110001000007": 1}
+    row = {"id_access": "900", "factura": "1001", "fecha_compra": "2026-07-15 00:00:00", "cod_prod": "0",
+           "forma_de_pago": "VALIDA", "kilos_netos": "10.0"}
+    assert unknown_product({**row, "cod_prod": "0110001000007"}, products) is False and STOPS == {}
+    assert unknown_product(row, products) is True
+    assert STOPS == {"Compra con un codigo de producto que no esta en PRODUCTO": [
+        "Id 900, factura 1001, 2026-07-15, cod_prod '0', VALIDA, kilos netos 10.0"]}
+    STOPS.clear()
+    annulled = {**row, "forma_de_pago": "ANULADA", "kilos_netos": "0.0"}
+    assert unknown_product(annulled, products) is False and STOPS == {}
+    assert DISCARDED == {"Compra ANULADA con un codigo de producto que no esta en PRODUCTO (se carga sin producto, V36)": [
+        "Id 900, factura 1001, 2026-07-15, cod_prod '0', ANULADA, kilos netos 0.0"]}
+    DISCARDED.clear()
+
+
+def check_unknown_payment_state():
+    # 28-nov (Sandona): una compra con Forma_de_Pago vacia en Access no se supone VALIDA ni ANULADA: se lista y la carga
+    # se detiene, salvo que correcciones.csv la corrija ("corregir", campo Forma_de_Pago).
+    STOPS.clear()
+    row = {"id_access": "901", "factura": "1002", "fecha_compra": "2026-05-24 00:00:00", "forma_de_pago": "",
+           "kilos_netos": "1.0", "neto_a_pagar": "19542"}
+    assert unknown_payment_state({**row, "forma_de_pago": "VALIDA"}) is False
+    assert unknown_payment_state({**row, "forma_de_pago": "ANULADA"}) is False and STOPS == {}
+    assert unknown_payment_state(row) is True
+    assert STOPS == {"Compra con Forma_de_Pago vacia o desconocida en Access (se corrige con correcciones.csv)": [
+        "Id 901, factura 1002, 2026-05-24, Forma_de_Pago '', kilos netos 1.0, neto 19542"]}
+    STOPS.clear()
+    fixes = corrections_for([correction(punto="Prueba", tabla="COMPRAS", id_access="901", accion="corregir",
+                                        campo="Forma_de_Pago", valor="VALIDA")], "Prueba")
+    rows = [dict(row)]
+    correct_rows("compras_migrar.csv", rows, fixes)
+    assert unknown_payment_state(rows[0]) is False and STOPS == {}
+
+
 def check_exit_without_number():
     # 26-nov (Pasto, opcion A): una salida de Access sin numero de remision ("NOMBRE PRUEBA") se carga con su texto
     # tal cual y sin numero (V35: solo las de Access); se lista y el contador la ignora.
@@ -380,10 +421,12 @@ def check_future_purchases():
         {"anuncio": "2", "saldo_kilos": "50.0", "fecha_entrega": "2026-11-09 00:00:00"},
         {"anuncio": "3", "saldo_kilos": "0.0", "fecha_entrega": "2027-01-01 00:00:00"},
     ]
-    load, expired = split_future_purchases(rows, date(2026, 11, 9))
+    load, expired, settled = split_future_purchases(rows, date(2026, 11, 9))
     # Decision del usuario: solo las que tienen saldo y no estan vencidas; las vencidas se listan.
     assert [r["anuncio"] for r in load] == ["2"]
     assert [r["anuncio"] for r in expired] == ["1"]
+    # 28-nov (Santa Maria): las de saldo 0 tampoco se cargan, pero se listan; ninguna se omite en silencio.
+    assert [r["anuncio"] for r in settled] == ["3"]
 
 
 def check_quotas():
@@ -484,6 +527,8 @@ def main():
     check_growers_by_id_number()
     check_grower_type()
     check_exit_without_number()
+    check_unknown_product()
+    check_unknown_payment_state()
     check_single_payment_method()
     check_access_annulments()
     check_payments()

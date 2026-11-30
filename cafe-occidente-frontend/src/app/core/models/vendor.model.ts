@@ -75,7 +75,7 @@ export interface BeneficiaryRow {
   readonly netToPay: number;
   readonly specialType: string | null;
   /** Cod_Prod: el informe agrupa por tipo de café dentro de cada cédula (RN-28.2.6). */
-  readonly productCode: string;
+  readonly productCode: string | null; // V36: null en una compra anulada de Access sin producto
 }
 
 export interface NessQuotaRow {

@@ -1,5 +1,6 @@
 package com.cafeoccidente.backend.purchases.drycoffee.mapper;
 
+import com.cafeoccidente.backend.purchases.shared.entity.ProductCode;
 import com.cafeoccidente.backend.controlrecord.entity.ControlRecord;
 import com.cafeoccidente.backend.purchases.drycoffee.dto.DryCoffeePurchaseResponse;
 import com.cafeoccidente.backend.purchases.drycoffee.entity.DryCoffeePurchase;
@@ -23,7 +24,7 @@ public class DryCoffeePurchaseMapper {
                 purchase.getFund().getId(),
                 purchase.getFund().getCode(),
                 purchase.getSpecialType(),
-                purchase.getProductCode().getCode(),
+                ProductCode.codeOf(purchase.getProductCode()),
                 purchase.getAnnouncementNumber(),
                 purchase.getAnnouncementDate(),
                 purchase.getBasePriceLoad(),
@@ -68,6 +69,6 @@ public class DryCoffeePurchaseMapper {
                 controlRecord.getResolutionFrom(),
                 controlRecord.getResolutionTo(),
                 controlRecord.getValidity(),
-                purchase.getProductCode().getName());
+                ProductCode.nameOf(purchase.getProductCode()));
     }
 }

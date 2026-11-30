@@ -157,4 +157,15 @@ describe('Generar Reporte Anuncio como Access', () => {
       expect(json).toContain(signature);
     }
   });
+
+  it('V36 (Yacuanquer): an annulled purchase without product goes in a group without code, never "null"', () => {
+    const annulled = row({ invoiceNumber: 9, productCode: null, status: 'ANULADA', netKg: 0, netToPay: 0 });
+    const blocks = groupByAnnouncement([row({ invoiceNumber: 1 }), annulled]);
+
+    expect(blocks[0].groups.map((g) => [g.productCode, g.rows.map((p) => p.invoiceNumber)])).toEqual([
+      ['', [9]],
+      ['0110001000007', [1]],
+    ]);
+    expect(json([annulled])).not.toContain('"null');
+  });
 });

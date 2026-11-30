@@ -1,5 +1,6 @@
 package com.cafeoccidente.backend.purchases.greencoffee.mapper;
 
+import com.cafeoccidente.backend.purchases.shared.entity.ProductCode;
 import com.cafeoccidente.backend.controlrecord.entity.ControlRecord;
 import com.cafeoccidente.backend.purchases.greencoffee.dto.GreenCoffeeSample;
 import com.cafeoccidente.backend.purchases.greencoffee.dto.GreenCoffeePurchaseResponse;
@@ -19,7 +20,7 @@ public class GreenCoffeePurchaseMapper {
                 purchase.getFund().getId(),
                 purchase.getFund().getCode(),
                 purchase.getSpecialType(),
-                purchase.getProductCode().getCode(),
+                ProductCode.codeOf(purchase.getProductCode()),
                 purchase.getAnnouncementNumber(),
                 purchase.getAnnouncementDate(),
                 purchase.getBasePriceLoad(),

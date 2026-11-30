@@ -114,7 +114,8 @@ export function groupByAnnouncement(rows: Row[]): AnnouncementBlock[] {
   return [...blocks.values()].map((blockRows) => {
     const groups = new Map<string, Row[]>();
     for (const p of blockRows) {
-      groups.set(p.productCode, [...(groups.get(p.productCode) ?? []), p]);
+      const code = p.productCode ?? ''; // V36: anulada de Access sin producto, grupo sin codigo
+      groups.set(code, [...(groups.get(code) ?? []), p]);
     }
     const first = blockRows[0];
     return {

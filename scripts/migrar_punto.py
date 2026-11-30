@@ -34,7 +34,6 @@ import os
 import re
 import unicodedata
 import secrets
-import subprocess
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -44,8 +43,12 @@ import psycopg2
 import psycopg2.extras
 from dotenv import dotenv_values
 
+import bd
+
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND_DIR = ROOT / "cafeoccidente-backend"
+# Usuario de la web que queda como creador de lo cargado: el Administrador inicial (ADMIN_USERNAME del servidor).
+LOAD_USER = os.environ.get("USUARIO_CARGA", "admin")
 DATA_DIR = ROOT / "docs" / "legacy-postgres-reference" / "eltambo"
 
 DISCARDED = {}
@@ -137,6 +140,32 @@ def corrections_for(rows, point):
 
 
 UNPAID = "SIN PAGO"
+
+
+def unknown_payment_state(row):
+    """28-nov (Sandona): Forma_de_Pago vacia en Access no se supone VALIDA ni ANULADA. Se lista y detiene la carga; se
+    resuelve con correcciones.csv ("corregir", campo Forma_de_Pago), que read_csv ya aplico a la fila."""
+    if s(row, "forma_de_pago") in ("VALIDA", "ANULADA"):
+        return False
+    note_stop("Compra con Forma_de_Pago vacia o desconocida en Access (se corrige con correcciones.csv)",
+              f"Id {s(row, 'id_access') or '?'}, factura {s(row, 'factura')}, {s(row, 'fecha_compra')[:10]}, Forma_de_Pago"
+              f" {s(row, 'forma_de_pago')!r}, kilos netos {s(row, 'kilos_netos')}, neto {s(row, 'neto_a_pagar')}")
+    return True
+
+
+def unknown_product(row, product_by_code):
+    """28-nov (Yacuanquer): la compra trae un codigo que no esta en PRODUCTO. No se inventa uno: una VALIDA se lista y
+    detiene la carga; una ANULADA se carga tal cual, sin producto (opcion A, V36), y se avisa."""
+    if s(row, "cod_prod") in product_by_code:
+        return False
+    detail = (f"Id {s(row, 'id_access') or '?'}, factura {s(row, 'factura')}, {s(row, 'fecha_compra')[:10]}, cod_prod"
+              f" {s(row, 'cod_prod')!r}, {s(row, 'forma_de_pago')}, kilos netos {s(row, 'kilos_netos')}")
+    if s(row, "forma_de_pago") == "ANULADA":
+        note_discard("Compra ANULADA con un codigo de producto que no esta en PRODUCTO (se carga sin producto, V36)",
+                     detail)
+        return False
+    note_stop("Compra con un codigo de producto que no esta en PRODUCTO", detail)
+    return True
 
 
 def unpaid_purchase(row):
@@ -454,14 +483,16 @@ def out_of_range(row):
 
 
 def split_future_purchases(rows, today):
-    """(se cargan, vencidas) de las compras a futuro con saldo: decision del usuario, solo las no vencidas."""
-    load, expired = [], []
+    """(se cargan, vencidas con saldo, sin saldo) de las compras a futuro: decision del usuario, solo las de saldo y no
+    vencidas. 28-nov: las de saldo 0 tampoco se cargan, pero se devuelven para listarlas."""
+    load, expired, settled = [], [], []
     for row in rows:
         if parse_decimal(row.get("saldo_kilos")) <= 0:
+            settled.append(row)
             continue
         delivery = parse_date(row.get("fecha_entrega"))
         (load if delivery is not None and delivery >= today else expired).append(row)
-    return load, expired
+    return load, expired, settled
 
 
 def quota_announcements(rows):
@@ -934,7 +965,7 @@ def load_purchases(cur, agency_id, admin_user_id, desde):
         payment_method, check_number = payment_of(row)
         return (
             parse_date(row["fecha_compra"]), invoice_number, agency_id, fund_by_code[s(row, "fondo")],
-            s(row, "especial"), product_by_code[s(row, "cod_prod")], announcement_number(prefix, s(row, "anuncio")),
+            s(row, "especial"), product_by_code.get(s(row, "cod_prod")), announcement_number(prefix, s(row, "anuncio")),
             parse_date(row["fecha_anuncio"]), parse_decimal(row["pr_base_pc"]),
             s(row, "cedula"), first_name, last_name, grower_type, address, phone, parse_int(row["sacos"]),
             parse_decimal(row["kilos_brutos"]), parse_decimal(row["destare"]), parse_decimal(row["kilos_netos"]),
@@ -961,6 +992,8 @@ def load_purchases(cur, agency_id, admin_user_id, desde):
         if bad:
             note_stop("Compra con un porcentaje que no cabe en la base",
                          (invoice_number, {c: s(row, c) for c in bad}))
+            continue
+        if unknown_payment_state(row) or unknown_product(row, product_by_code):
             continue
         values = common_values(row, invoice_number, grower)
         if husk_purchase(row):
@@ -1535,7 +1568,7 @@ def load_annulment_locks(cur, agency_id, desde):
 
 def load_future_purchases(cur, agency_id, admin_user_id, today):
     """COMPRAS A FUTURO con saldo y entrega no vencida (decision del usuario); las vencidas solo se listan."""
-    load, expired = split_future_purchases(read_csv("compras_a_futuro_migrar.csv"), today)
+    load, expired, settled = split_future_purchases(read_csv("compras_a_futuro_migrar.csv"), today)
     cur.execute("SELECT identificacion, primer_nombre, primer_apellido, tipo, direccion FROM terceros"
                 " WHERE identificacion = ANY(%s)", ([s(r, "cedula") for r in load],))
     growers = {r[0]: r[1:] for r in cur.fetchall()}
@@ -1563,10 +1596,13 @@ def load_future_purchases(cur, agency_id, admin_user_id, today):
              parse_decimal(row["prbcps"]), admin_user_id, agency_id, number, s(row, "cedula")),
         )
         inserted += cur.rowcount
-    print(f"  compras a futuro: {inserted} cargadas (saldo y entrega vigente); {len(expired)} vencidas no se cargan.")
-    for row in expired:
-        print(f"    vencida: anuncio {s(row, 'anuncio')}, cedula {s(row, 'cedula')}, saldo {s(row, 'saldo_kilos')} kg,"
-              f" entrega {s(row, 'fecha_entrega')[:10]}")
+    print(f"  compras a futuro: {inserted} cargadas (saldo y entrega vigente); {len(expired)} vencidas y"
+          f" {len(settled)} sin saldo no se cargan.")
+    for label, group in (("vencida", expired), ("sin saldo", settled)):
+        for row in group:
+            print(f"    {label}: Id {s(row, 'id_access') or '?'}, anuncio {s(row, 'anuncio')}, cedula {s(row, 'cedula')},"
+                  f" anunciados {s(row, 'kilos_anunciados')} kg, saldo {s(row, 'saldo_kilos')} kg,"
+                  f" entrega {s(row, 'fecha_entrega')[:10]}")
 
 
 def load_quota_announcements(cur, agency_id):
@@ -1680,12 +1716,8 @@ def ensure_admin_eltambo(cur, agency_id):
 # ---------- main ----------
 
 def backup(base, label="migrar_punto"):
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    target = ROOT / "docs" / "respaldos-bd" / f"{base}_antes_{label}_{stamp}.dump"
-    with target.open("wb") as out:
-        subprocess.run(["docker", "exec", "cafeoccidente-postgres", "pg_dump", "-U", "postgres", "-Fc", base],
-                       check=True, stdout=out)
-    return target
+    """Respaldo antes de cambiar la base (local o remota, ver bd.py)."""
+    return bd.dump(base, label)
 
 
 def print_excluded():
@@ -1722,14 +1754,13 @@ def main():
     env = dotenv_values(BACKEND_DIR / ".env")
     if args.aplicar:
         print(f"Respaldo: {backup(args.base)}")
-    conn = psycopg2.connect(host="localhost", port=5433, dbname=args.base, user=env["DB_USER"],
-                            password=env["DB_PASSWORD"])
+    conn = bd.connect(args.base, env)
     try:
         with conn.cursor() as cur:
             print(f"Parte A - {DATA_DIR}" + (f" (desde {args.desde})" if args.desde else ""))
             agency_id, agency_name = load_agency(cur)
             print(f"  Agencia '{agency_name}' id={agency_id}")
-            cur.execute("SELECT id FROM usuarios WHERE usuario = 'admin'")
+            cur.execute("SELECT id FROM usuarios WHERE usuario = %s", (LOAD_USER,))
             admin_user_id = cur.fetchone()[0]
             load_control_record(cur, agency_id, admin_user_id)
             load_growers(cur)
