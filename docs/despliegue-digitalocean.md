@@ -1,11 +1,36 @@
 # Despliegue en DigitalOcean
 
 Producción con un **Droplet** (Ubuntu) que corre la web (Caddy, con HTTPS) y el backend en Docker, y la base en
-**DigitalOcean Managed PostgreSQL**. Todo en la región **NYC** y en la misma red privada (VPC). Los archivos están en
+**DigitalOcean Managed PostgreSQL**, los dos en la **misma región** y la misma red privada (VPC); los respaldos van a
+Spaces en **otra región**. Recomendado: **NYC3** y Spaces en **ATL1** (sección 0). Los archivos están en
 `deploy/digitalocean/`. El día del arranque solo se carga Access con `scripts/carga_definitiva.py` (sección 9).
 
 > Nada de esta guía lleva claves ni datos reales. Las claves viven en `deploy/digitalocean/.env.prod` en el Droplet
 > (git lo ignora) y en un gestor de contraseñas. No se mandan por chat ni por correo.
+
+## 0. Región
+
+La región se elige al crear la base, el Droplet y el bucket. En el código no está fija: sale del host de la base
+(`DB_HOST`) y del endpoint de Spaces (`SPACES_ENDPOINT`). `REGION` en `.env.prod` solo deja anotada la que se eligió.
+
+Medido desde el PC de trabajo (Colombia) el 30-nov-2026: 20 `ping` y 15 peticiones HTTPS por región, contra
+el endpoint oficial de Spaces de cada centro de datos (`<región>.digitaloceanspaces.com`). Los antiguos
+`speedtest-<región>.digitalocean.com` ya no existen.
+
+| Región | Ping (mediana) | HTTPS total (mediana) | PostgreSQL administrado | Spaces |
+|---|---|---|---|---|
+| NYC3 (Nueva York) | 92 ms | 325 ms | Sí | Sí |
+| ATL1 (Atlanta) | 103 ms | 414 ms | Parcial (solo CPU Premium) | Sí |
+| TOR1 (Toronto) | 121 ms | 537 ms | Sí | Sí |
+| NYC1 (Nueva York) | sin endpoint para medir | — | Sí | No |
+
+- **Droplet y base:** **NYC3**. Es la más cercana, tiene todos los planes de PostgreSQL y Droplet, y además Spaces.
+  NYC1 tiene PostgreSQL pero no Spaces.
+- **Spaces:** **ATL1**. Es otra región (un problema en Nueva York no se lleva las dos copias) y es la siguiente más
+  cercana, así restaurar es rápido. La alternativa es TOR1.
+- Para cambiar de región basta crear la base, el Droplet y el bucket allá y poner sus valores en `.env.prod`.
+
+Disponibilidad por región: https://docs.digitalocean.com/platform/regional-availability/
 
 ## 1. Lo que se necesita
 
@@ -18,7 +43,7 @@ Producción con un **Droplet** (Ubuntu) que corre la web (Caddy, con HTTPS) y el
 
 1. **Databases → Create Database Cluster**:
    - Motor **PostgreSQL 18**, la misma versión que usamos (contenedor `postgres:18`, CI y `deploy/`).
-   - Región **NYC3** (o la NYC que se elija; el Droplet va en la misma).
+   - Región: la elegida en la sección 0 (recomendada **NYC3**). El Droplet va en la misma.
    - Red: la **VPC** de esa región.
    - Plan: para empezar, 1 vCPU / 2 GiB (47 conexiones).
    - Nombre: `cafeoccidente-db`.
@@ -39,7 +64,8 @@ Producción con un **Droplet** (Ubuntu) que corre la web (Caddy, con HTTPS) y el
 
 1. **Spaces Object Storage → Create Bucket**:
    - Nombre: `cafeoccidente-respaldos`.
-   - Región: de preferencia **otra** distinta de la base (ej. `sfo3`), así un problema regional no se lleva las dos copias.
+   - Región: **otra** distinta de la base (recomendada **ATL1**; sección 0). Así un problema regional no se lleva las
+     dos copias. El endpoint queda en `SPACES_ENDPOINT` (`https://atl1.digitaloceanspaces.com`).
    - **Sin CDN** y con el listado restringido (privado).
 2. **Access Keys → Create Access Key**:
    - Tipo *Limited access*, solo ese bucket, con lectura, escritura y borrado.
@@ -49,7 +75,7 @@ Producción con un **Droplet** (Ubuntu) que corre la web (Caddy, con HTTPS) y el
 ## 4. El Droplet
 
 1. **Create → Droplets**:
-   - Ubuntu 24.04 LTS, región **NYC3** (la de la base) y la **misma VPC**.
+   - Ubuntu 24.04 LTS, la **misma región** de la base (sección 0) y la **misma VPC**.
    - Plan: 2 vCPU / 4 GiB (el build de Angular y de Maven necesita memoria).
    - Autenticación: **SSH key** (la del paso 1), nunca contraseña.
    - Activar *Monitoring*. Nombre: `cafeoccidente-web`.
