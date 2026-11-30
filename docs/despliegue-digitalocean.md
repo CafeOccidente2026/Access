@@ -35,6 +35,15 @@ Disponibilidad por región: https://docs.digitalocean.com/platform/regional-avai
 ## 1. Lo que se necesita
 
 - Cuenta de DigitalOcean con un proyecto («CaféOccidente»).
+- **Forma de pago:** DigitalOcean **no acepta tarjetas prepago** (ni virtuales ni Electron). Hay que usar:
+  - una tarjeta de crédito o débito tradicional (Visa, Mastercard, Amex…); o
+  - **PayPal**, que al vincularlo pide un pequeño **prepago** para verificar la cuenta. Una tarjeta prepago solo sirve
+    si se agrega a PayPal y PayPal la acepta. Los pagos por PayPal pueden quedar pendientes hasta 72 horas.
+  - Referencia: https://docs.digitalocean.com/support/why-was-my-card-declined/
+- **Alerta de gasto, antes de crear la base y el Droplet:** **Billing → Spend alerts → Create alert**, por
+  **60 USD** sobre el gasto total de la cuenta, con el correo de quien paga. Es solo un aviso por correo y **no corta
+  el servicio** ni pone un tope: si llega, se revisa qué está gastando. Referencia:
+  https://docs.digitalocean.com/platform/billing/spend-alerts/
 - Un dominio y acceso a su DNS (ej. `compras.cafeoccidente.co`).
 - En el PC de la carga: Docker Desktop, Python 3 con `scripts/requirements.txt`, el driver ODBC de Access y Git.
 - Una llave SSH: `ssh-keygen -t ed25519 -C "cafeoccidente-produccion"`. La llave privada no sale del PC.
