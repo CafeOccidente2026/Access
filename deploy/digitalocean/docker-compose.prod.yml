@@ -1,0 +1,77 @@
+# Produccion en DigitalOcean (30-nov): un Droplet con la web (Caddy) y el backend en Docker; la base es DigitalOcean
+# Managed PostgreSQL (sin contenedor de PostgreSQL aqui). Solo Caddy publica puertos (80 y 443).
+# Uso, desde deploy/digitalocean/: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# Guia completa: docs/despliegue-digitalocean.md
+name: cafeoccidente-do
+
+services:
+  backend:
+    build: ../../cafeoccidente-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # SSL obligatorio y verificado: verify-full comprueba el certificado con la CA de DigitalOcean y el nombre del
+      # host. La red privada (VPC) lleva el trafico; el SSL lo cifra igual.
+      DB_URL: jdbc:postgresql://${DB_HOST}:${DB_PORT:-25060}/${DB_NAME}?sslmode=verify-full&sslrootcert=/certs/ca-certificate.crt
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      FLYWAY_USER: ${FLYWAY_USER}
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      # R1: conexiones del backend. La base administrada tiene un tope por plan (1 GiB = 22, 2 GiB = 47).
+      DB_POOL_MAX: ${DB_POOL_MAX:-15}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      ADMIN_USERNAME: ${ADMIN_USERNAME}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    volumes:
+      - ${DB_CA_CERT:-./certs/ca-certificate.crt}:/certs/ca-certificate.crt:ro
+
+  web:
+    build: ../../cafe-occidente-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      DOMINIO: ${DOMINIO}
+      # auto = Let's Encrypt. Solo para probar en local: interno.
+      TLS_MODO: ${TLS_MODO:-auto}
+    ports:
+      - "${PUERTO_HTTP:-80}:80"
+      - "${PUERTO_HTTPS:-443}:443"
+    volumes:
+      # Las mismas cabeceras de seguridad que hoy (CSP, HSTS, X-Frame-Options...): un solo Caddyfile para todo.
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-datos:/data
+      - caddy-config:/config
+
+  # Respaldo diario (pg_dump) que se sube a DigitalOcean Spaces: queda fuera del servidor.
+  backup:
+    build: ./respaldo
+    restart: unless-stopped
+    environment:
+      TZ: America/Bogota
+      PGHOST: ${DB_HOST}
+      PGPORT: ${DB_PORT:-25060}
+      PGDATABASE: ${DB_NAME}
+      # El dueno del esquema: pg_dump lee todo y pg_restore puede recrear las tablas.
+      PGUSER: ${FLYWAY_USER}
+      PGPASSWORD: ${FLYWAY_PASSWORD}
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /certs/ca-certificate.crt
+      RESPALDO_HORA: ${RESPALDO_HORA:-23:00}
+      RESPALDO_DIAS: ${RESPALDO_DIAS:-30}
+      SPACES_BUCKET: ${SPACES_BUCKET}
+      SPACES_CARPETA: ${SPACES_CARPETA:-respaldos}
+      # rclone sin archivo de configuracion: el remoto "spaces" sale de estas variables.
+      RCLONE_CONFIG_SPACES_TYPE: s3
+      RCLONE_CONFIG_SPACES_PROVIDER: ${SPACES_PROVEEDOR:-DigitalOcean}
+      RCLONE_CONFIG_SPACES_ENDPOINT: ${SPACES_ENDPOINT}
+      RCLONE_CONFIG_SPACES_ACCESS_KEY_ID: ${SPACES_KEY}
+      RCLONE_CONFIG_SPACES_SECRET_ACCESS_KEY: ${SPACES_SECRET}
+      RCLONE_CONFIG_SPACES_ACL: private
+    volumes:
+      - ${DB_CA_CERT:-./certs/ca-certificate.crt}:/certs/ca-certificate.crt:ro
+
+volumes:
+  caddy-datos:
+  caddy-config:
