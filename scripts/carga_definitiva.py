@@ -24,10 +24,14 @@ La carpeta de trabajo guarda CSV, logs, respaldos e informe: tienen datos reales
 --ensayo (2-dic, ensayo general para las pruebas del area): los mismos pasos y en el mismo orden, pero migrar_punto va
 SIN --definitiva y las correcciones PENDIENTES no detienen la carga: se aplican como en el ensayo local y se listan
 como PROVISIONALES en la pantalla y en el informe. Lo demas no cambia: si algo no carga tal cual, se detiene.
+Antes de empezar pide escribir la palabra ENSAYO (no basta con SI).
+Resolucion DIAN (2-dic): tras cargar cada punto se comprueba que este vigente --vigente-al (por defecto, manana) y que
+le quede numeracion; si no, la carga definitiva se detiene y lo dice (nada se inventa). En el ensayo solo avisa.
 --medir-primero: tras el primer punto muestra su tiempo y el estimado de todos, y pide SI para seguir.
 Retomar tras una parada: --puntos con los que faltan (un punto que ya tiene compras no se carga dos veces).
 """
 import argparse
+import calendar
 import csv
 import getpass
 import os
@@ -35,7 +39,7 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -82,12 +86,30 @@ def report_header(stamp, base, points, ensayo, pending):
     return lines + [f"- PROVISIONAL: {correction_text(r)}" for r in pending] + [""]
 
 
+def confirmed_ensayo(answer):
+    """El ensayo solo empieza si se escribe ENSAYO (no basta con SI): el 8 no se corre por error."""
+    return answer.strip() == "ENSAYO"
+
+
+def resolution_problems(issued, months, last_number, next_invoice, day):
+    """Por que la resolucion DIAN no sirve el dia `day` (lista vacia = vigente): vencida o sin numeracion."""
+    if issued is None or months is None:
+        return ["no tiene fecha de resolucion o vigencia"]
+    month = issued.month - 1 + months
+    year, month = issued.year + month // 12, month % 12 + 1
+    expires = date(year, month, min(issued.day, calendar.monthrange(year, month)[1]))
+    problems = [] if day < expires else [f"vencio el {expires} (expedida el {issued}, {months} meses)"]
+    if last_number is not None and next_invoice > last_number:
+        problems.append(f"la numeracion llega hasta {last_number} y la proxima factura es la {next_invoice}")
+    return problems
+
+
 def estimate_minutes(first_seconds, first_size, sizes):
     """Minutos estimados para todos los puntos tras medir el primero: por tamano del .accdb y por cantidad."""
     return (round(first_seconds * sum(sizes) / first_size / 60, 1), round(first_seconds * len(sizes) / 60, 1))
 
 
-def steps(accdb, folder, logs, corrections, base, api, ensayo=False):
+def steps(accdb, folder, logs, corrections, base, api, ensayo=False, valid_on=None):
     """[(paso, comando)] de un punto, en orden. En el ensayo, migrar_punto va sin --definitiva."""
     py = [sys.executable, "-u"]
     detail = logs / f"{point_name(accdb)}-comparar_accdb_csv.txt"
@@ -104,6 +126,9 @@ def steps(accdb, folder, logs, corrections, base, api, ensayo=False):
         ("prefijo del anuncio", py + [str(SCRIPTS / "corregir_anuncio_prefijo.py"), "--base", base, "--aplicar"]),
         ("comparar con la base", py + [str(SCRIPTS / "comparar_punto.py"), "--accdb", str(accdb), "--carpeta",
                                        str(folder), "--base", base, "--api", api]),
+        ("resolucion DIAN", py + [str(SCRIPTS / "comprobar_resolucion.py"), "--base", base, "--carpeta", str(folder),
+                                  "--vigente-al", str(valid_on or date.today() + timedelta(days=1))]
+                                 + (["--solo-avisar"] if ensayo else [])),
     ]
 
 
@@ -177,6 +202,8 @@ def main():
     parser.add_argument("--puntos", nargs="*", help="solo estos puntos (nombre del archivo sin el ano); para retomar")
     parser.add_argument("--ensayo", action="store_true",
                         help="ENSAYO: sin --definitiva; las PENDIENTES se aplican como provisionales y se listan")
+    parser.add_argument("--vigente-al", type=date.fromisoformat,
+                        help="dia en que la resolucion DIAN de cada punto debe estar vigente (por defecto, manana)")
     parser.add_argument("--medir-primero", action="store_true",
                         help="tras el primer punto muestra su tiempo y el estimado, y pide SI para seguir")
     args = parser.parse_args()
@@ -211,6 +238,10 @@ def main():
         for r in pending:
             print(f"  PROVISIONAL: {correction_text(r)}")
 
+    if args.ensayo and not confirmed_ensayo(input("Escriba la palabra ENSAYO para empezar el ENSAYO: ")):
+        print("No se escribio ENSAYO: no se hizo nada.")
+        return 1
+
     ask_secrets()
     print("=== Comprobaciones")
     check_database(args.base, accdbs, resuming=bool(args.puntos))
@@ -228,7 +259,8 @@ def main():
         point_started = time.monotonic()
         print(f"=== [{number}/{len(accdbs)}] {point} ({accdb.name})" + ("  [ENSAYO]" if args.ensayo else ""))
         folder = work / "csv" / point
-        for step, command in steps(accdb, folder, logs, Path(args.correcciones), args.base, args.api, args.ensayo):
+        for step, command in steps(accdb, folder, logs, Path(args.correcciones), args.base, args.api, args.ensayo,
+                                   args.vigente_al):
             print(f"  -- {step}")
             log = logs / f"{point}-{step.replace(' ', '_').replace('.', '')}.log"
             code = run_step(command, log)
