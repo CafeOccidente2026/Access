@@ -279,6 +279,7 @@ class EndpointAuthorizationTest {
         // Sesion y boton Agencias (RF-05.1, RN-05.2: solo el Administrador elige agencia).
         add(ALL, get, "/api/me");
         add(ADMIN, put, "/api/me/working-agency");
+        add(ALL, post, "/api/me/logout");
 
         // Inicio de sesion: publico.
         add(ALL, post, "/api/auth/login");
