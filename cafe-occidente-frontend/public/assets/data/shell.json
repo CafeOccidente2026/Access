@@ -1,3 +1,7 @@
 {
-  "appTitle": "CafeOccidente"
+  "appTitle": "ApliCompras",
+  "logo": {
+    "src": "assets/images/cafe-occidente-logo.png",
+    "alt": "CaféOccidente"
+  }
 }

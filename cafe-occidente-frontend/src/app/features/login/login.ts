@@ -14,7 +14,7 @@ import { LoginContent, ShellContent } from './login.model';
 /** Orden de captura y de avance de foco al presionar Enter. */
 const FOCUS_ORDER: readonly string[] = ['username', 'password'];
 
-/** Pantalla de autenticacion, replica del dialogo "AplicCompras Login". */
+/** Pantalla de autenticacion, replica del dialogo "AplicCompras Login" de Access (encabezado: ApliCompras). */
 @Component({
   selector: 'app-login',
   standalone: true,
