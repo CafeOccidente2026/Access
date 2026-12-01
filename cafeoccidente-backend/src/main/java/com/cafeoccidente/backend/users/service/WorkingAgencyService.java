@@ -8,4 +8,6 @@ public interface WorkingAgencyService {
     MeResponse me();
 
     MeResponse choose(Long agencyId);
+
+    void logout();
 }

@@ -35,6 +35,9 @@ export class LoginComponent {
     }),
   );
 
+  /** M1: todo «Salir» llega al login; al abrirlo se cierra en el servidor la sesion que hubiera. */
+  private readonly signedOut = toSignal(this.auth.signOut());
+
   username = '';
   password = '';
   readonly showPassword = signal(false);

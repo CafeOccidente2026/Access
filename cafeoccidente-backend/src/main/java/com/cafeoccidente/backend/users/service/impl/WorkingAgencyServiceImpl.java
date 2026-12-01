@@ -48,6 +48,15 @@ public class WorkingAgencyServiceImpl implements WorkingAgencyService {
         return toResponse(userRepository.save(user), securityUtils.currentScreens());
     }
 
+    /** Cerrar sesion (M1, 2-dic): sube la version del token; los tokens del usuario ya emitidos dejan de valer (S6). */
+    @Override
+    @Transactional
+    public void logout() {
+        User user = currentUser();
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
+    }
+
     private User currentUser() {
         return userRepository.findById(securityUtils.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));

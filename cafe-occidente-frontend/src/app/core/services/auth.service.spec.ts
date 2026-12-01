@@ -40,6 +40,33 @@ describe('AuthService', () => {
     expect(auth.agencyId()).toBe(4);
   });
 
+  it('M1: signing out clears the session right away and tells the server, with the old token', () => {
+    localStorage.setItem('cafeoccidente.token', 'jwt-viejo');
+    localStorage.setItem('cafeoccidente.username', 'jperez');
+    auth.signOut().subscribe();
+
+    expect(auth.getToken()).toBeNull();
+    expect(auth.username()).toBeNull();
+    const request = backend.expectOne(`${API_BASE_URL}/me/logout`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer jwt-viejo');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('M1: if the server does not answer, the session is closed in the browser anyway', () => {
+    localStorage.setItem('cafeoccidente.token', 'jwt-viejo');
+    let done = false;
+    auth.signOut().subscribe({ complete: () => (done = true) });
+    backend.expectOne(`${API_BASE_URL}/me/logout`).flush(null, { status: 0, statusText: 'Unknown Error' });
+    expect(done).toBe(true);
+    expect(auth.getToken()).toBeNull();
+  });
+
+  it('M1: without a session, signing out does not call the server', () => {
+    auth.signOut().subscribe();
+    backend.expectNone(`${API_BASE_URL}/me/logout`);
+  });
+
   it('without a session there is nothing to refresh', () => {
     let session: unknown = 'sin respuesta';
     auth.refreshSession().subscribe((s) => (session = s));
