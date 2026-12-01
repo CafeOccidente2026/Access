@@ -608,6 +608,13 @@ def load_agency(cur):
     return by_access[target], cur.fetchone()[0]
 
 
+def stop_if_point_loaded(purchases, agency_name):
+    """Un punto que ya tiene compras no se vuelve a cargar: al retomar con --puntos se duplicaria todo (2-dic)."""
+    if purchases:
+        raise SystemExit(f"{agency_name} ya tiene {purchases} compras en esta base: el punto ya se cargo y no se carga"
+                         " dos veces. No se cambio nada.")
+
+
 def load_control_record(cur, agency_id, user_id):
     reg = read_csv("regcontrol_migrar.csv")[0]
     columns = [column for _, column, _ in CONTROL_FIELDS]
@@ -1760,6 +1767,10 @@ def main():
             print(f"Parte A - {DATA_DIR}" + (f" (desde {args.desde})" if args.desde else ""))
             agency_id, agency_name = load_agency(cur)
             print(f"  Agencia '{agency_name}' id={agency_id}")
+            cur.execute("SELECT (SELECT count(*) FROM compras_cafe_seco WHERE agencia_id = %(a)s)"
+                        " + (SELECT count(*) FROM compras_pasilla WHERE agencia_id = %(a)s)"
+                        " + (SELECT count(*) FROM compras_cafe_verde WHERE agencia_id = %(a)s)", {"a": agency_id})
+            stop_if_point_loaded(cur.fetchone()[0], agency_name)
             cur.execute("SELECT id FROM usuarios WHERE usuario = %s", (LOAD_USER,))
             admin_user_id = cur.fetchone()[0]
             load_control_record(cur, agency_id, admin_user_id)
