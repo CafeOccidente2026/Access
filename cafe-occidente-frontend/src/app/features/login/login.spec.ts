@@ -50,6 +50,7 @@ describe('LoginComponent', () => {
     const logo = 'assets/images/cafe-occidente-logo.png';
 
     expect(el.textContent).not.toContain('🔒');
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('ApliCompras');
     expect(el.querySelector('[data-testid="login-logo"]')?.getAttribute('src')).toBe(logo);
     const bar = el.querySelector('app-window-shell header') as HTMLElement;
     expect(bar.textContent).toContain('ApliCompras');
