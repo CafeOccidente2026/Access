@@ -1,6 +1,7 @@
 package com.cafeoccidente.backend.common.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -115,6 +116,22 @@ class SessionInvalidationIntegrationTest {
         anaSession(false);
         edit(usuarioRole, 1, true, null);
         anaSession(false);
+    }
+
+    @Test
+    void loggingOutClosesAllTheSessionsOfTheUser() throws Exception {
+        // M1 (revision de produccion, 2-dic): Cerrar sesion invalida el token en el servidor, y tambien el de otro
+        // navegador del mismo usuario. Las sesiones de los demas usuarios siguen.
+        String otherBrowser = token(ana);
+        mockMvc.perform(post("/api/me/logout").header("Authorization", anaToken)).andExpect(status().isNoContent());
+        anaSession(false);
+        mockMvc.perform(get("/api/me").header("Authorization", otherBrowser)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/me").header("Authorization", adminToken)).andExpect(status().isOk());
+    }
+
+    @Test
+    void loggingOutWithoutSessionIsRejected() throws Exception {
+        mockMvc.perform(post("/api/me/logout")).andExpect(status().isUnauthorized());
     }
 
     @Test

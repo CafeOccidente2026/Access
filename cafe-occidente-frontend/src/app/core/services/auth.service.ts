@@ -53,6 +53,20 @@ export class AuthService {
       .pipe(tap((session) => this.store(session)));
   }
 
+  /** Cerrar sesion (M1): se borra en el navegador de inmediato y el servidor invalida el token. Si el servidor no
+   *  responde, la sesion igual queda cerrada aqui. Se manda el token viejo a mano: ya no esta guardado. */
+  signOut(): Observable<void> {
+    const token = this.getToken();
+    this.logout();
+    if (!token) {
+      return of(undefined);
+    }
+    return this.http
+      .post<void>(`${API_BASE_URL}/me/logout`, null, { headers: { Authorization: `Bearer ${token}` } })
+      .pipe(catchError(() => of(undefined)));
+  }
+
+  /** Borra la sesion solo en el navegador (p. ej. tras un 401: el token ya no vale en el servidor). */
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USERNAME_KEY);

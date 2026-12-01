@@ -27,8 +27,8 @@ export class MainAccessComponent {
   /** Al abrir Acceso Principal se releen los permisos (RF-02): Acceso a Tablas o Historial concedidos. */
   readonly session = toSignal(this.auth.refreshSession());
 
+  /** El login cierra la sesion en el servidor (M1). */
   onExit(): void {
-    this.auth.logout();
     this.navigation.goTo('/login');
   }
 }
