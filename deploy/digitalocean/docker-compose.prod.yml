@@ -69,6 +69,9 @@ services:
       RCLONE_CONFIG_SPACES_ACCESS_KEY_ID: ${SPACES_KEY}
       RCLONE_CONFIG_SPACES_SECRET_ACCESS_KEY: ${SPACES_SECRET}
       RCLONE_CONFIG_SPACES_ACL: private
+      # Antes de subir, rclone comprueba o intenta crear el bucket; una llave limitada a un solo bucket no puede y
+      # Spaces responde 403 (1-dic). El bucket ya existe: se salta ese paso.
+      RCLONE_CONFIG_SPACES_NO_CHECK_BUCKET: "true"
     volumes:
       - ${DB_CA_CERT:-./certs/ca-certificate.crt}:/certs/ca-certificate.crt:ro
 
