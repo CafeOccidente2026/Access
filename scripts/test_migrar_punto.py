@@ -22,6 +22,7 @@ from migrar_punto import (
     pending_corrections,
     split_parts,
     stop_if_problems,
+    stop_if_point_loaded,
     unpaid_purchase,
     unknown_product,
     unknown_payment_state,
@@ -517,7 +518,19 @@ def check_consecutives():
         "SDTA-3SUM-001", "SDTA-2-002"]
 
 
+def check_point_loaded_twice():
+    # Retomar con --puntos (2-dic): un punto cuya agencia ya tiene compras no se vuelve a cargar (se duplicaria todo).
+    stop_if_point_loaded(0, "El Tambo")
+    try:
+        stop_if_point_loaded(1820, "El Tambo")
+    except SystemExit as stop:
+        assert "El Tambo" in str(stop) and "1820" in str(stop)
+    else:
+        raise AssertionError("debia detenerse")
+
+
 def main():
+    check_point_loaded_twice()
     check_control_record()
     check_seller_without_last_name()
     check_ledger_fund()
