@@ -47,10 +47,10 @@ describe('MainMenuComponent (HU-01, HU-06)', () => {
 
   const labels = (el: HTMLElement) => Array.from(el.querySelectorAll('app-button')).map((b) => b.textContent?.trim());
 
-  it('cierre de año: the heading shows the current year, not a fixed one', () => {
+  it('marca: the heading only says APLICATIVO DE COMPRAS, without the year', () => {
     const el = render('USUARIO');
-    expect(el.textContent).toContain(`AÑO ${new Date().getFullYear()}`);
-    expect(el.textContent).not.toContain('{year}');
+    expect(el.querySelector('[data-testid="main-menu-heading"]')?.textContent?.trim()).toBe('APLICATIVO DE COMPRAS');
+    expect(el.textContent).not.toContain('AÑO');
   });
 
   it('CA-1: the Administrator sees every option, including the exclusive ones, and the Agencias button', () => {

@@ -3,9 +3,7 @@
     class="flex items-center justify-between border-b border-shell-titlebar-border bg-shell-titlebar px-3 py-1.5"
   >
     <div class="flex items-center gap-2">
-      <span class="inline-flex h-4 w-4 items-center justify-center rounded-sm bg-rose-700 text-[9px] font-bold text-white">
-        A
-      </span>
+      <img *ngIf="appIcon" [src]="appIcon" alt="" class="h-4 w-4 object-contain" />
       <span class="text-sm text-slate-600">{{ appTitle }}</span>
     </div>
     <span
