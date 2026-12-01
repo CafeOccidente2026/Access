@@ -4,7 +4,7 @@ Datos inventados.
 """
 from pathlib import Path
 
-from carga_definitiva import pending_rows, point_name, run_step, steps
+from carga_definitiva import ENSAYO_BANNER, estimate_minutes, pending_rows, point_name, report_header, run_step, steps
 
 
 def check_point_name():
@@ -35,6 +35,32 @@ def check_steps():
     assert "--correcciones" in commands["remesas"] and "--correcciones" in commands["contador de remision"]
 
 
+def check_ensayo_steps():
+    # Ensayo (2-dic): los mismos pasos y en el mismo orden, pero migrar_punto va SIN --definitiva (una PENDIENTE solo
+    # avisa). Sin --ensayo todo sigue igual: --definitiva va siempre.
+    args = (Path("A/Prueba2026.accdb"), Path("T/csv/Prueba"), Path("T/logs"), Path("c.csv"), "base_prueba", "https://x/api")
+    assert [n for n, _ in steps(*args, ensayo=True)] == [n for n, _ in steps(*args)]
+    ensayo = dict(steps(*args, ensayo=True))
+    assert "--definitiva" not in ensayo["migrar_punto"] and "--aplicar" in ensayo["migrar_punto"]
+    assert "--definitiva" in dict(steps(*args))["migrar_punto"]
+
+
+def check_ensayo_report():
+    # El informe del ensayo dice ENSAYO en grande y lista las PENDIENTES como provisionales; el de la definitiva no.
+    pending = [{"punto": "Sandoná", "accion": "fijar_remision", "valor": "475", "motivo": "m"}]
+    ensayo = "\n".join(report_header("20261202_080000", "cafeoccidente", 14, True, pending))
+    assert "ENSAYO" in ensayo and "PROVISIONAL" in ensayo and "Sandoná" in ensayo and "475" in ensayo
+    assert ENSAYO_BANNER.count("ENSAYO") >= 6
+    definitiva = "\n".join(report_header("20261208_080000", "cafeoccidente", 14, False, []))
+    assert "ENSAYO" not in definitiva and definitiva.startswith("# Carga definitiva")
+
+
+def check_estimate():
+    # Tras el primer punto: estimado de los 14 por tamano del .accdb y por cantidad de puntos (minutos).
+    by_size, by_count = estimate_minutes(120, 100, [100, 300, 600])
+    assert (by_size, by_count) == (20.0, 6.0)
+
+
 def check_run_step_stops(tmp):
     # Un paso que falla devuelve su codigo y deja la salida en su log; no sigue con el siguiente.
     import sys
@@ -50,6 +76,9 @@ def main():
     check_point_name()
     check_pending()
     check_steps()
+    check_ensayo_steps()
+    check_ensayo_report()
+    check_estimate()
     with tempfile.TemporaryDirectory() as folder:
         check_run_step_stops(Path(folder))
     print("OK")
