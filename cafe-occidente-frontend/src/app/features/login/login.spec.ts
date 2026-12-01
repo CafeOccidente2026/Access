@@ -36,6 +36,26 @@ describe('LoginComponent', () => {
     expect(component.errorMessage()).toBe('Usuario o contraseña incorrectos');
   });
 
+  it('marca: shows the Café Occidente logo instead of the lock, and the bar says ApliCompras with the logo', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: ContentService, useValue: { loadJson: (name: string) => of(name === 'login' ? loginContent : shellContent) } },
+        { provide: AuthService, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const logo = 'assets/images/cafe-occidente-logo.png';
+
+    expect(el.textContent).not.toContain('🔒');
+    expect(el.querySelector('[data-testid="login-logo"]')?.getAttribute('src')).toBe(logo);
+    const bar = el.querySelector('app-window-shell header') as HTMLElement;
+    expect(bar.textContent).toContain('ApliCompras');
+    expect(bar.querySelector('img')?.getAttribute('src')).toBe(logo);
+  });
+
   it('S4: after too many attempts it says how long to wait, as the server says', () => {
     const message = 'Demasiados intentos fallidos. Intente de nuevo en 12 minutos.';
     const component = loginFailingWith({ code: 'LOGIN_LOCKED', message }, 429);

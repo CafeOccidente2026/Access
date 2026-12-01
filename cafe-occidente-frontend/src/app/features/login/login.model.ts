@@ -14,4 +14,5 @@ export interface LoginContent {
 
 export interface ShellContent {
   readonly appTitle: string;
+  readonly logo: { readonly src: string; readonly alt: string };
 }

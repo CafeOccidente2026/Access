@@ -1,4 +1,4 @@
-import { Location } from '@angular/common';
+import { Location, NgIf } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 
 /**
@@ -8,11 +8,14 @@ import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core
 @Component({
   selector: 'app-window-shell',
   standalone: true,
+  imports: [NgIf],
   templateUrl: './window-shell.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WindowShellComponent {
   @Input() appTitle = '';
+  /** Icono de la barra de titulo (el logo de la aplicacion). */
+  @Input() appIcon = '';
 
   private readonly location = inject(Location);
 
