@@ -4,10 +4,20 @@
 # Guia completa: docs/despliegue-digitalocean.md
 name: cafeoccidente-do
 
+# M5 (revision de produccion, 2-dic): los logs de Docker rotan (5 archivos de 10 MB por contenedor).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   backend:
     build: ../../cafeoccidente-backend
     restart: unless-stopped
+    logging: *logging
+    # M4: tope de memoria del backend; la JVM toma el 75 % (1,5 GB) y el resto del Droplet queda para lo demas.
+    mem_limit: 2g
     environment:
       SPRING_PROFILES_ACTIVE: prod
       # SSL obligatorio y verificado: verify-full comprueba el certificado con la CA de DigitalOcean y el nombre del
@@ -29,6 +39,7 @@ services:
   web:
     build: ../../cafe-occidente-frontend
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - backend
     environment:
@@ -48,6 +59,7 @@ services:
   backup:
     build: ./respaldo
     restart: unless-stopped
+    logging: *logging
     environment:
       TZ: America/Bogota
       PGHOST: ${DB_HOST}
