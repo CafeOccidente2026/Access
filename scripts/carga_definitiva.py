@@ -20,8 +20,18 @@ Uso (desde la raiz del repositorio):
   python scripts/carga_definitiva.py --accdb <carpeta con los .accdb> --trabajo <carpeta FUERA del repo>
          --correcciones <correcciones.csv> --base cafeoccidente --api https://compras.ejemplo.com/api [--puntos A B]
 La carpeta de trabajo guarda CSV, logs, respaldos e informe: tienen datos reales, nunca dentro del repositorio.
+
+--ensayo (2-dic, ensayo general para las pruebas del area): los mismos pasos y en el mismo orden, pero migrar_punto va
+SIN --definitiva y las correcciones PENDIENTES no detienen la carga: se aplican como en el ensayo local y se listan
+como PROVISIONALES en la pantalla y en el informe. Lo demas no cambia: si algo no carga tal cual, se detiene.
+Antes de empezar pide escribir la palabra ENSAYO (no basta con SI).
+Resolucion DIAN (2-dic): tras cargar cada punto se comprueba que este vigente --vigente-al (por defecto, manana) y que
+le quede numeracion; si no, la carga definitiva se detiene y lo dice (nada se inventa). En el ensayo solo avisa.
+--medir-primero: tras el primer punto muestra su tiempo y el estimado de todos, y pide SI para seguir.
+Retomar tras una parada: --puntos con los que faltan (un punto que ya tiene compras no se carga dos veces).
 """
 import argparse
+import calendar
 import csv
 import getpass
 import os
@@ -29,11 +39,26 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
+
+# El 8-dic no se puede confundir el ensayo con la carga definitiva: este aviso sale al empezar y al terminar.
+ENSAYO_BANNER = """
+##################################################################################
+##                                                                              ##
+##   ENSAYO   ENSAYO   ENSAYO   ENSAYO   ENSAYO   ENSAYO   ENSAYO   ENSAYO      ##
+##                                                                              ##
+##   ESTO NO ES LA CARGA DEFINITIVA: va sin --definitiva y las correcciones     ##
+##   PENDIENTES se aplican como PROVISIONALES. Para la carga definitiva se      ##
+##   corre SIN --ensayo.                                                        ##
+##                                                                              ##
+##   ENSAYO   ENSAYO   ENSAYO   ENSAYO   ENSAYO   ENSAYO   ENSAYO   ENSAYO      ##
+##                                                                              ##
+##################################################################################
+"""
 
 
 def point_name(accdb):
@@ -46,15 +71,54 @@ def pending_rows(rows):
     return [r for r in rows if (r.get("confirmado_por") or "").strip().upper() in ("", "PENDIENTE")]
 
 
-def steps(accdb, folder, logs, corrections, base, api):
-    """[(paso, comando)] de un punto, en orden."""
+def correction_text(row):
+    return (f"{row.get('punto')}: {row.get('accion')} {row.get('tabla') or ''} {row.get('id_access') or ''}"
+            f" {row.get('valor') or ''} ({row.get('motivo')})")
+
+
+def report_header(stamp, base, points, ensayo, pending):
+    """Encabezado del informe. El del ensayo lleva el aviso y las PENDIENTES aplicadas como provisionales."""
+    if not ensayo:
+        return [f"# Carga definitiva {stamp}", "", f"Base: {base}  |  Puntos: {points}", ""]
+    lines = [f"# ENSAYO de la carga (NO es la carga definitiva) {stamp}", "", "```", ENSAYO_BANNER.strip("\n"), "```", "",
+             f"Base: {base}  |  Puntos: {points}", "",
+             f"## Correcciones PENDIENTES aplicadas como PROVISIONALES ({len(pending)})", ""]
+    return lines + [f"- PROVISIONAL: {correction_text(r)}" for r in pending] + [""]
+
+
+def confirmed_ensayo(answer):
+    """El ensayo solo empieza si se escribe ENSAYO (no basta con SI): el 8 no se corre por error."""
+    return answer.strip() == "ENSAYO"
+
+
+def resolution_problems(issued, months, last_number, next_invoice, day):
+    """Por que la resolucion DIAN no sirve el dia `day` (lista vacia = vigente): vencida o sin numeracion."""
+    if issued is None or months is None:
+        return ["no tiene fecha de resolucion o vigencia"]
+    month = issued.month - 1 + months
+    year, month = issued.year + month // 12, month % 12 + 1
+    expires = date(year, month, min(issued.day, calendar.monthrange(year, month)[1]))
+    problems = [] if day < expires else [f"vencio el {expires} (expedida el {issued}, {months} meses)"]
+    if last_number is not None and next_invoice > last_number:
+        problems.append(f"la numeracion llega hasta {last_number} y la proxima factura es la {next_invoice}")
+    return problems
+
+
+def estimate_minutes(first_seconds, first_size, sizes):
+    """Minutos estimados para todos los puntos tras medir el primero: por tamano del .accdb y por cantidad."""
+    return (round(first_seconds * sum(sizes) / first_size / 60, 1), round(first_seconds * len(sizes) / 60, 1))
+
+
+def steps(accdb, folder, logs, corrections, base, api, ensayo=False, valid_on=None):
+    """[(paso, comando)] de un punto, en orden. En el ensayo, migrar_punto va sin --definitiva."""
     py = [sys.executable, "-u"]
     detail = logs / f"{point_name(accdb)}-comparar_accdb_csv.txt"
+    definitive = [] if ensayo else ["--definitiva"]
     return [
         ("exportar", py + [str(SCRIPTS / "exportar_access_csv.py"), str(accdb), str(folder)]),
         ("comparar .accdb con CSV", py + [str(SCRIPTS / "comparar_accdb_csv.py"), str(accdb), str(folder), str(detail)]),
         ("migrar_punto", py + [str(SCRIPTS / "migrar_punto.py"), "--base", base, "--carpeta", str(folder),
-                               "--correcciones", str(corrections), "--definitiva", "--aplicar"]),
+                               "--correcciones", str(corrections), *definitive, "--aplicar"]),
         ("remesas", py + [str(SCRIPTS / "cargar_remesas_access.py"), "--base", base, "--carpeta", str(folder),
                           "--correcciones", str(corrections), "--aplicar"]),
         ("contador de remision", py + [str(SCRIPTS / "ajustar_consecutivo_remision.py"), "--base", base,
@@ -62,6 +126,9 @@ def steps(accdb, folder, logs, corrections, base, api):
         ("prefijo del anuncio", py + [str(SCRIPTS / "corregir_anuncio_prefijo.py"), "--base", base, "--aplicar"]),
         ("comparar con la base", py + [str(SCRIPTS / "comparar_punto.py"), "--accdb", str(accdb), "--carpeta",
                                        str(folder), "--base", base, "--api", api]),
+        ("resolucion DIAN", py + [str(SCRIPTS / "comprobar_resolucion.py"), "--base", base, "--carpeta", str(folder),
+                                  "--vigente-al", str(valid_on or date.today() + timedelta(days=1))]
+                                 + (["--solo-avisar"] if ensayo else [])),
     ]
 
 
@@ -77,8 +144,10 @@ def run_step(command, log):
         return process.wait()
 
 
-def check_database(base, accdbs):
-    """Antes de cargar: version de Flyway, Administrador y ningun punto con compras. Devuelve la version."""
+def check_database(base, accdbs, resuming=False):
+    """Antes de cargar: version de Flyway, Administrador y ningun punto con compras. Devuelve la version.
+    Al retomar (--puntos) la base ya tiene los puntos anteriores: cada punto se protege solo (migrar_punto no carga
+    dos veces un punto que ya tiene compras)."""
     sys.path.insert(0, str(SCRIPTS))
     import bd
     from migrar_punto import LOAD_USER
@@ -100,10 +169,10 @@ def check_database(base, accdbs):
                     " + (SELECT count(*) FROM compras_cafe_verde)")
         purchases = cur.fetchone()[0]
     conn.close()
-    if purchases:
-        raise SystemExit(f"La base ya tiene {purchases} compras: la carga definitiva es sobre una base sin compras."
-                         " Revise antes de seguir (no se cambio nada).")
-    print(f"  Base {base}: Flyway V{version}, usuario de carga '{LOAD_USER}', sin compras. {len(accdbs)} puntos.")
+    if purchases and not resuming:
+        raise SystemExit(f"La base ya tiene {purchases} compras: la carga empieza sobre una base sin compras."
+                         " Para retomar una carga detenida use --puntos con los que faltan (no se cambio nada).")
+    print(f"  Base {base}: Flyway V{version}, usuario de carga '{LOAD_USER}', {purchases} compras. {len(accdbs)} puntos.")
     return version
 
 
@@ -130,13 +199,22 @@ def main():
     parser.add_argument("--correcciones", required=True, help="correcciones.csv (fuera del repositorio)")
     parser.add_argument("--base", default="cafeoccidente")
     parser.add_argument("--api", required=True, help="URL de la API de produccion, ej. https://compras.ejemplo.com/api")
-    parser.add_argument("--puntos", nargs="*", help="solo estos puntos (nombre del archivo sin el ano)")
+    parser.add_argument("--puntos", nargs="*", help="solo estos puntos (nombre del archivo sin el ano); para retomar")
+    parser.add_argument("--ensayo", action="store_true",
+                        help="ENSAYO: sin --definitiva; las PENDIENTES se aplican como provisionales y se listan")
+    parser.add_argument("--vigente-al", type=date.fromisoformat,
+                        help="dia en que la resolucion DIAN de cada punto debe estar vigente (por defecto, manana)")
+    parser.add_argument("--medir-primero", action="store_true",
+                        help="tras el primer punto muestra su tiempo y el estimado, y pide SI para seguir")
     args = parser.parse_args()
 
     started = time.monotonic()
     work = Path(args.trabajo).resolve()
     if work == ROOT or ROOT in work.parents:
         raise SystemExit("La carpeta de trabajo tiene datos reales: debe estar FUERA del repositorio.")
+    if args.ensayo:
+        print(ENSAYO_BANNER)
+    kind = "ensayo" if args.ensayo else "carga_definitiva"
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     logs, backups = work / f"logs_{stamp}", work / "respaldos"
     logs.mkdir(parents=True, exist_ok=True)
@@ -150,30 +228,39 @@ def main():
         raise SystemExit(f"No hay archivos .accdb en {args.accdb}.")
     with open(args.correcciones, encoding="utf-8-sig") as f:
         pending = pending_rows(list(csv.DictReader(f)))
-    if pending:
+    if pending and not args.ensayo:
         print("LA CARGA NO EMPIEZA: correcciones.csv tiene correcciones PENDIENTES (se confirman antes):")
         for r in pending:
-            print(f"  {r.get('punto')}: {r.get('accion')} {r.get('tabla') or ''} {r.get('id_access') or ''}"
-                  f" {r.get('valor') or ''} ({r.get('motivo')})")
+            print(f"  {correction_text(r)}")
+        return 1
+    if pending:
+        print(f"ENSAYO: {len(pending)} correcciones PENDIENTES se aplican como PROVISIONALES:")
+        for r in pending:
+            print(f"  PROVISIONAL: {correction_text(r)}")
+
+    if args.ensayo and not confirmed_ensayo(input("Escriba la palabra ENSAYO para empezar el ENSAYO: ")):
+        print("No se escribio ENSAYO: no se hizo nada.")
         return 1
 
     ask_secrets()
     print("=== Comprobaciones")
-    check_database(args.base, accdbs)
+    check_database(args.base, accdbs, resuming=bool(args.puntos))
     sys.path.insert(0, str(SCRIPTS))
     import bd
 
     print("=== Respaldo antes de la carga")
-    before = bd.dump(args.base, "carga_definitiva")
+    before = bd.dump(args.base, kind)
     print(f"  {before} ({bd.verify_dump(before)} tablas con datos)")
 
-    report = [f"# Carga definitiva {stamp}", "", f"Base: {args.base}  |  Puntos: {len(accdbs)}", ""]
+    report = report_header(stamp, args.base, len(accdbs), args.ensayo, pending)
+    informe = work / f"informe_{kind}_{stamp}.md"
     for number, accdb in enumerate(accdbs, 1):
         point = point_name(accdb)
         point_started = time.monotonic()
-        print(f"=== [{number}/{len(accdbs)}] {point} ({accdb.name})")
+        print(f"=== [{number}/{len(accdbs)}] {point} ({accdb.name})" + ("  [ENSAYO]" if args.ensayo else ""))
         folder = work / "csv" / point
-        for step, command in steps(accdb, folder, logs, Path(args.correcciones), args.base, args.api):
+        for step, command in steps(accdb, folder, logs, Path(args.correcciones), args.base, args.api, args.ensayo,
+                                   args.vigente_al):
             print(f"  -- {step}")
             log = logs / f"{point}-{step.replace(' ', '_').replace('.', '')}.log"
             code = run_step(command, log)
@@ -183,22 +270,34 @@ def main():
                 print(f"Puntos completos antes de este: {number - 1} de {len(accdbs)}. Tiempo: {elapsed / 60:.1f} min.")
                 print("Lo cargado de los puntos anteriores queda en la base; el respaldo de antes esta en "
                       f"{backups}. Revise el log, corrija y vuelva a correr con --puntos desde este punto.")
-                (work / f"informe_carga_definitiva_{stamp}.md").write_text(
-                    "\n".join(report + [f"## DETENIDA en {point}, paso {step}: ver {log}"]) + "\n", encoding="utf-8")
+                informe.write_text("\n".join(report + [f"## DETENIDA en {point}, paso {step}: ver {log}"]) + "\n",
+                                   encoding="utf-8")
                 return 1
             if step == "comparar con la base":
                 comparison = log.read_text(encoding="utf-8").rstrip()
-        report += [f"## {number}. {point}  ({(time.monotonic() - point_started) / 60:.1f} min)", "", "```",
-                   comparison, "```", ""]
+        point_seconds = time.monotonic() - point_started
+        report += [f"## {number}. {point}  ({point_seconds / 60:.1f} min)", "", "```", comparison, "```", ""]
+        if args.medir_primero and number == 1 and len(accdbs) > 1:
+            by_size, by_count = estimate_minutes(point_seconds, accdb.stat().st_size, [a.stat().st_size for a in accdbs])
+            print(f"\nPRIMER PUNTO: {point} en {point_seconds / 60:.1f} min. Estimado de los {len(accdbs)}:"
+                  f" {by_size} min por tamano de los .accdb, {by_count} min por cantidad de puntos.")
+            if input("Escriba SI para seguir con los demas: ").strip() != "SI":
+                informe.write_text("\n".join(report + [f"## Pausa tras {point}: seguir con --puntos"]) + "\n",
+                                   encoding="utf-8")
+                print(f"Detenida a pedido tras {point}. Para seguir: --puntos con los que faltan.")
+                return 1
 
     print("=== Respaldo despues de la carga")
-    after = bd.dump(args.base, "carga_definitiva", "despues")
+    after = bd.dump(args.base, kind, "despues")
     print(f"  {after} ({bd.verify_dump(after)} tablas con datos)")
     total = time.monotonic() - started
     report += [f"Respaldo final: {after}", "", f"**Tiempo total: {total / 60:.1f} min ({len(accdbs)} puntos).**"]
-    informe = work / f"informe_carga_definitiva_{stamp}.md"
     informe.write_text("\n".join(report) + "\n", encoding="utf-8")
-    print(f"\nCARGA DEFINITIVA COMPLETA: {len(accdbs)} puntos en {total / 60:.1f} min. Informe: {informe}")
+    if args.ensayo:
+        print(ENSAYO_BANNER)
+        print(f"ENSAYO COMPLETO (NO es la carga definitiva): {len(accdbs)} puntos en {total / 60:.1f} min. Informe: {informe}")
+    else:
+        print(f"\nCARGA DEFINITIVA COMPLETA: {len(accdbs)} puntos en {total / 60:.1f} min. Informe: {informe}")
     return 0
 
 

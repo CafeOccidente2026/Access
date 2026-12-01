@@ -362,7 +362,17 @@ con `bash -s`, la entrada es el resto del script: se lo come y el script termina
      3. Carga las remesas, ajusta el contador de remisión y el prefijo del anuncio.
      4. Compara el punto contra su `.accdb`: filas, saldos por fondo y consecutivos.
    - **Si un paso falla, se detiene** y dice el punto, el paso y su log. Lo cargado de los puntos anteriores queda.
-     Se corrige y se sigue con `--puntos` desde ese punto.
+     Se corrige y se sigue con `--puntos` con los que faltan. Un punto que ya tiene compras no se carga dos veces.
+   - **Resolución DIAN:** después de cada punto comprueba que su resolución esté vigente el día de abrir
+     (`--vigente-al`, por defecto mañana) y que le quede numeración. Si no, **se detiene** y lo dice. Se corrige en
+     Access antes de la copia final, o se reingresa en la web con los datos que dé el área.
+   - `--medir-primero`: tras el primer punto muestra su tiempo y el estimado de todos, y pide `SI` para seguir.
+   - **Ensayo (`--ensayo`):** los mismos pasos sin `--definitiva`. Las correcciones PENDIENTES se aplican como
+     PROVISIONALES, y la resolución DIAN solo avisa. Muestra un letrero grande de ENSAYO y pide escribir la palabra
+     `ENSAYO` antes de empezar. El informe es `informe_ensayo_*.md`. **El día de la carga definitiva se corre sin
+     `--ensayo`.**
+   - Para comparar con otra base ya cargada (por ejemplo el ensayo local): `scripts/foto_carga.py` en las dos y
+     `diff`. Solo lee.
    - Al final saca el respaldo de después y escribe `informe_carga_definitiva_*.md`, con cada punto y el tiempo total.
    - La carpeta `--trabajo` tiene datos reales (CSV, logs, respaldos). Debe estar **fuera del repositorio**; el
      script no acepta una dentro.

@@ -4,7 +4,10 @@ Datos inventados.
 """
 from pathlib import Path
 
-from carga_definitiva import pending_rows, point_name, run_step, steps
+from datetime import date
+
+from carga_definitiva import (ENSAYO_BANNER, confirmed_ensayo, estimate_minutes, pending_rows, point_name, report_header,
+                              resolution_problems, run_step, steps)
 
 
 def check_point_name():
@@ -28,11 +31,58 @@ def check_steps():
     names = [name for name, _ in steps(Path("A/Prueba2026.accdb"), Path("T/csv/Prueba"), Path("T/logs"),
                                        Path("c.csv"), "base_prueba", "https://x/api")]
     assert names == ["exportar", "comparar .accdb con CSV", "migrar_punto", "remesas", "contador de remision",
-                     "prefijo del anuncio", "comparar con la base"]
+                     "prefijo del anuncio", "comparar con la base", "resolucion DIAN"]
     commands = dict(steps(Path("A/Prueba2026.accdb"), Path("T/csv/Prueba"), Path("T/logs"), Path("c.csv"),
                           "base_prueba", "https://x/api"))
     assert "--definitiva" in commands["migrar_punto"] and "--aplicar" in commands["migrar_punto"]
     assert "--correcciones" in commands["remesas"] and "--correcciones" in commands["contador de remision"]
+
+
+def check_ensayo_steps():
+    # Ensayo (2-dic): los mismos pasos y en el mismo orden, pero migrar_punto va SIN --definitiva (una PENDIENTE solo
+    # avisa). Sin --ensayo todo sigue igual: --definitiva va siempre.
+    args = (Path("A/Prueba2026.accdb"), Path("T/csv/Prueba"), Path("T/logs"), Path("c.csv"), "base_prueba", "https://x/api")
+    assert [n for n, _ in steps(*args, ensayo=True)] == [n for n, _ in steps(*args)]
+    ensayo = dict(steps(*args, ensayo=True))
+    assert "--definitiva" not in ensayo["migrar_punto"] and "--aplicar" in ensayo["migrar_punto"]
+    assert "--definitiva" in dict(steps(*args))["migrar_punto"]
+    # La resolucion DIAN: en el ensayo solo avisa; en la definitiva detiene.
+    assert "--solo-avisar" in ensayo["resolucion DIAN"] and "--solo-avisar" not in dict(steps(*args))["resolucion DIAN"]
+    assert "2026-12-09" in dict(steps(*args, valid_on=date(2026, 12, 9)))["resolucion DIAN"]
+
+
+def check_ensayo_report():
+    # El informe del ensayo dice ENSAYO en grande y lista las PENDIENTES como provisionales; el de la definitiva no.
+    pending = [{"punto": "Sandoná", "accion": "fijar_remision", "valor": "475", "motivo": "m"}]
+    ensayo = "\n".join(report_header("20261202_080000", "cafeoccidente", 14, True, pending))
+    assert "ENSAYO" in ensayo and "PROVISIONAL" in ensayo and "Sandoná" in ensayo and "475" in ensayo
+    assert ENSAYO_BANNER.count("ENSAYO") >= 6
+    definitiva = "\n".join(report_header("20261208_080000", "cafeoccidente", 14, False, []))
+    assert "ENSAYO" not in definitiva and definitiva.startswith("# Carga definitiva")
+
+
+def check_estimate():
+    # Tras el primer punto: estimado de los 14 por tamano del .accdb y por cantidad de puntos (minutos).
+    by_size, by_count = estimate_minutes(120, 100, [100, 300, 600])
+    assert (by_size, by_count) == (20.0, 6.0)
+
+
+def check_confirm_ensayo():
+    # El ensayo solo empieza si se escribe la palabra ENSAYO (no basta con SI): el 8 no se puede correr por error.
+    assert confirmed_ensayo("ENSAYO") and confirmed_ensayo("  ENSAYO ")
+    assert not confirmed_ensayo("SI") and not confirmed_ensayo("ensayo") and not confirmed_ensayo("")
+
+
+def check_resolution():
+    # Resolucion DIAN vigente para el dia de abrir (9-dic): fecha + vigencia en meses, y que quede numeracion.
+    day = date(2026, 12, 9)
+    assert resolution_problems(date(2026, 7, 6), 24, 31567, 28090, day) == []
+    expired = resolution_problems(date(2024, 5, 19), 24, 46741, 45704, day)  # Sandona en el ensayo local
+    assert len(expired) == 1 and "2026-05-19" in expired[0]
+    assert resolution_problems(date(2024, 11, 13), 24, 33059, 29870, day)  # La Florida: vencio el 2026-11-13
+    assert resolution_problems(date(2026, 1, 1), 24, 100, 101, day) == ["la numeracion llega hasta 100 y la"
+                                                                       " proxima factura es la 101"]
+    assert resolution_problems(None, 24, 100, 1, day) == ["no tiene fecha de resolucion o vigencia"]
 
 
 def check_run_step_stops(tmp):
@@ -50,6 +100,11 @@ def main():
     check_point_name()
     check_pending()
     check_steps()
+    check_ensayo_steps()
+    check_ensayo_report()
+    check_estimate()
+    check_confirm_ensayo()
+    check_resolution()
     with tempfile.TemporaryDirectory() as folder:
         check_run_step_stops(Path(folder))
     print("OK")
