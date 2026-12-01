@@ -54,7 +54,8 @@ Disponibilidad por región: https://docs.digitalocean.com/platform/regional-avai
    - Motor **PostgreSQL 18**, la misma versión que usamos (contenedor `postgres:18`, CI y `deploy/`).
    - Región: la elegida en la sección 0 (recomendada **NYC3**). El Droplet va en la misma.
    - Red: la **VPC** de esa región.
-   - Plan: para empezar, 1 vCPU / 2 GiB (47 conexiones).
+   - Plan: 1 GiB (22 conexiones) o 2 GiB (47). Producción arrancó el 1-dic-2026 con **1 GiB** y
+     `DB_POOL_MAX=10`, que deja margen para Flyway, los respaldos y la carga desde el PC.
    - Nombre: `cafeoccidente-db`.
 2. Cuando esté lista, en **Connection details**:
    - Anotar el **host privado** (pestaña *VPC network*, empieza por `private-`), el **host público**, el puerto
@@ -64,22 +65,27 @@ Disponibilidad por región: https://docs.digitalocean.com/platform/regional-avai
    - Al principio, solo el **Droplet** (se agrega cuando exista, sección 4). Con fuentes de confianza la base no
      acepta a nadie más, ni siquiera con la clave.
    - El día de la carga, **temporalmente**, la IP pública del PC (sección 9). Se quita al terminar.
-4. La base exige SSL. El backend y los respaldos usan `sslmode=verify-full` con ese certificado: cifran y además
-   comprueban que hablan con la base de DigitalOcean.
+4. La base exige SSL. El panel muestra `sslmode=require`, pero el backend y los respaldos usan `sslmode=verify-full`
+   con ese certificado: cifran y además comprueban que hablan con la base de DigitalOcean y con ese host.
 5. **Respaldos del clúster**: DigitalOcean guarda sus propios respaldos diarios con recuperación a un momento dado
    (7 días). Aparte está el respaldo diario a Spaces (sección 3 y 7), que guarda 30 días fuera del clúster.
 
 ## 3. Spaces para los respaldos
 
 1. **Spaces Object Storage → Create Bucket**:
-   - Nombre: `cafeoccidente-respaldos`.
+   - Nombre en producción: **`cafeoccidente-compras-respaldos`** (va en `SPACES_BUCKET`).
    - Región: **otra** distinta de la base (recomendada **ATL1**; sección 0). Así un problema regional no se lleva las
      dos copias. El endpoint queda en `SPACES_ENDPOINT` (`https://atl1.digitaloceanspaces.com`).
    - **Sin CDN** y con el listado restringido (privado).
 2. **Access Keys → Create Access Key**:
-   - Tipo *Limited access*, solo ese bucket, con lectura, escritura y borrado.
-   - Anotar la *Access Key* y el *Secret*. El secreto se muestra una sola vez.
-3. Los respaldos tienen datos reales: el bucket nunca se hace público.
+   - Tipo *Limited access*, solo ese bucket, con **Read/Write/Delete** (el borrado quita los de más de 30 días).
+   - Anotar la *Access Key* y el *Secret* en el gestor de contraseñas. El secreto se muestra una sola vez.
+   - Con una llave limitada a un bucket, rclone **no puede comprobar ni crear el bucket** antes de subir y Spaces
+     responde `403 AccessDenied` aunque listar funcione. Por eso el compose lleva
+     `RCLONE_CONFIG_SPACES_NO_CHECK_BUCKET: "true"` (el bucket ya existe). La cabecera ACL `private` no es la causa.
+   - Si la llave se ve en una captura o un chat, se borra y se crea otra (sección 6, «Llaves de Spaces»).
+3. Los respaldos tienen datos reales: el bucket nunca se hace público. Comprobación desde afuera, sin llave:
+   `curl -s -o /dev/null -w "%{http_code}" https://BUCKET.atl1.digitaloceanspaces.com/` debe dar `403`.
 
 ## 4. El Droplet
 
@@ -103,38 +109,165 @@ Disponibilidad por región: https://docs.digitalocean.com/platform/regional-avai
 - Salida: todo (Docker, Let's Encrypt, la base, Spaces).
 - La base no necesita reglas aquí: la protegen sus *trusted sources* (solo el Droplet y, el día de la carga, la IP del PC).
 
-En el Droplet, SSH solo con llave y con un usuario propio:
+> **La Web Console de DigitalOcean no sirve de respaldo.** Entra por SSH desde la red de DigitalOcean y el firewall
+> solo deja SSH desde la IP de administración: no conecta. Si SSH queda mal configurado, la única salida es una
+> sesión de root **ya abierta**. Por eso el orden de abajo.
 
-```bash
-ssh root@IP_DEL_DROPLET
-adduser despliegue && usermod -aG sudo despliegue
-mkdir -p /home/despliegue/.ssh && cp ~/.ssh/authorized_keys /home/despliegue/.ssh/
-chown -R despliegue:despliegue /home/despliegue/.ssh && chmod 700 /home/despliegue/.ssh
-# En /etc/ssh/sshd_config: PasswordAuthentication no y PermitRootLogin no. Luego:
-systemctl restart ssh
-apt update && apt upgrade -y && apt install -y unattended-upgrades && dpkg-reconfigure -plow unattended-upgrades
-```
+### Huella del servidor y llave con frase
 
-Antes de cerrar la sesión de root, comprobar en otra terminal que `ssh despliegue@IP_DEL_DROPLET` entra.
+- La primera vez, anotar la huella del servidor en `known_hosts` desde el PC y comprobarla después en cada conexión:
+
+  ```bash
+  ssh-keyscan -t ed25519 IP_DEL_DROPLET > hostkey.txt && ssh-keygen -lf hostkey.txt
+  cat hostkey.txt >> ~/.ssh/known_hosts
+  ```
+
+- Si la llave SSH tiene frase, se carga una vez en un agente de Git Bash con un socket fijo y vencimiento (el agente de
+  Windows viene desactivado y activarlo pide administrador). La frase la escribe solo quien administra:
+
+  ```bash
+  ssh-agent -a /tmp/cafe-agent.sock -t 4h
+  SSH_AUTH_SOCK=/tmp/cafe-agent.sock ssh-add -t 4h ~/.ssh/cafeoccidente_do
+  ```
+
+### Orden seguro para cerrar root
+
+1. **Como root:** actualizar Ubuntu, activar las actualizaciones de seguridad y crear `despliegue` con la misma llave.
+   Todavía no se toca SSH.
+
+   ```bash
+   export DEBIAN_FRONTEND=noninteractive
+   apt-get update && apt-get -y -o Dpkg::Options::=--force-confold upgrade
+   apt-get install -y unattended-upgrades
+   echo 'unattended-upgrades unattended-upgrades/enable_auto_updates boolean true' | debconf-set-selections
+   dpkg-reconfigure -f noninteractive unattended-upgrades
+   adduser --disabled-password --gecos '' despliegue && usermod -aG sudo despliegue
+   install -d -m 700 -o despliegue -g despliegue /home/despliegue/.ssh
+   install -m 600 -o despliegue -g despliegue /root/.ssh/authorized_keys /home/despliegue/.ssh/authorized_keys
+   ```
+
+   Si aparece `/var/run/reboot-required`, reiniciar ahora (root todavía entra).
+2. **Clave de `sudo`** de `despliegue` (la escribe quien administra): `ssh -t root@IP passwd despliegue`.
+3. **Comprobar en otra ventana** que `despliegue` entra y que `sudo` funciona:
+   `ssh -t despliegue@IP 'whoami && sudo -v && echo SUDO-OK'`.
+4. **Abrir una sesión de root y dejarla abierta.** Reiniciar SSH no corta las sesiones que ya existen.
+5. **Cerrar root y contraseñas** con un archivo propio. En Ubuntu 24.04 `50-cloud-init.conf` puede volver a activar las
+   contraseñas y en `sshd_config.d` gana la **primera** regla: por eso `00-`. Se valida antes de reiniciar:
+
+   ```bash
+   CONF=/etc/ssh/sshd_config.d/00-cafeoccidente.conf
+   printf '%s\n' 'PermitRootLogin no' 'PasswordAuthentication no' 'KbdInteractiveAuthentication no' > "$CONF"
+   if ! sshd -t; then rm -f "$CONF"; echo "Configuracion invalida: no reinicio"; exit 1; fi
+   systemctl restart ssh
+   sshd -T | grep -Ei '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication) '
+   ```
+
+6. **Comprobar desde el PC:** `ssh despliegue@IP whoami` entra; `ssh root@IP true` y un intento con contraseña dan
+   `Permission denied (publickey)`. **Solo entonces** se cierra la sesión de root.
+   Si `despliegue` no entra, desde la sesión de root: `rm /etc/ssh/sshd_config.d/00-cafeoccidente.conf && systemctl restart ssh`.
 
 ## 6. Docker y el despliegue de `main`
 
-```bash
-# Docker oficial (https://docs.docker.com/engine/install/ubuntu/)
-curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker despliegue   # salir y volver a entrar
+### Docker, desde el repositorio oficial (como root, antes de cerrarlo, o con `sudo`)
 
-git clone https://github.com/CafeOccidente2026/Access.git cafeoccidente && cd cafeoccidente
-git switch main
-cd deploy/digitalocean
-cp .env.prod.example .env.prod && chmod 600 .env.prod
-nano .env.prod                                     # llenar todo; claves nuevas: openssl rand -base64 33
-mkdir -p certs && nano certs/ca-certificate.crt   # pegar el certificado de la base (paso 2)
+Se comprueba la huella de la llave GPG de Docker contra la oficial y se detiene si no coincide
+(https://docs.docker.com/engine/install/ubuntu/):
+
+```bash
+OFICIAL=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+LLAVE=/etc/apt/keyrings/docker.asc
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o "$LLAVE" && chmod a+r "$LLAVE"
+HUELLA=$(gpg --show-keys --with-colons "$LLAVE" | awk -F: '/^fpr/ {print $10; exit}')
+[ "$HUELLA" = "$OFICIAL" ] || { echo "Huella distinta: me detengo"; rm -f "$LLAVE"; exit 1; }
+echo "deb [arch=$(dpkg --print-architecture) signed-by=$LLAVE] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  > /etc/apt/sources.list.d/docker.list
+apt-get update
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+usermod -aG docker despliegue
+systemctl enable --now docker
 ```
+
+### `main` con una deploy key de solo lectura (como `despliegue`)
+
+1. En el servidor, una llave sin frase (el servidor hace `git pull` solo) y la huella de github.com comprobada contra la
+   publicada por GitHub (`SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`):
+
+   ```bash
+   ssh-keygen -q -t ed25519 -N '' -C 'cafeoccidente-web deploy (solo lectura)' -f ~/.ssh/github_cafeoccidente
+   ssh-keyscan -t ed25519 github.com > /tmp/gh && ssh-keygen -lf /tmp/gh   # comparar con la oficial
+   cat /tmp/gh >> ~/.ssh/known_hosts && rm /tmp/gh
+   printf '%s\n' 'Host github.com' '  IdentityFile ~/.ssh/github_cafeoccidente' '  IdentitiesOnly yes' > ~/.ssh/config
+   chmod 600 ~/.ssh/config && cat ~/.ssh/github_cafeoccidente.pub
+   ```
+
+2. GitHub → repositorio → **Settings → Deploy keys → Add deploy key** con la llave **pública**, **sin** marcar
+   *Allow write access*. La privada no sale del servidor.
+3. Clonar solo `main` y dejar el push apuntando a ninguna parte:
+
+   ```bash
+   git clone --branch main --single-branch git@github.com:CafeOccidente2026/Access.git ~/cafeoccidente
+   cd ~/cafeoccidente && git remote set-url --push origin NO_SE_HACE_PUSH_DESDE_EL_SERVIDOR
+   ```
+
+### Certificado y `.env.prod`
+
+1. Copiar el certificado desde el PC. En Git Bash, `scp` toma `C:` como si fuera un host: usar la ruta `/c/...`:
+
+   ```bash
+   ssh despliegue@IP 'install -d -m 700 ~/cafeoccidente/deploy/digitalocean/certs'
+   scp /c/Users/USUARIO/Downloads/ca-certificate.crt despliegue@IP:cafeoccidente/deploy/digitalocean/certs/
+   ```
+
+   Comprobarlo contra la base real, sin clave (debe dar `Verify return code: 0 (ok)`):
+
+   ```bash
+   HOST=private-cafeoccidente-db-...db.ondigitalocean.com
+   openssl s_client -starttls postgres -connect "$HOST:25060" -CAfile certs/ca-certificate.crt \
+     -verify_hostname "$HOST" -verify_return_error </dev/null 2>/dev/null | grep 'Verify return code'
+   ```
+
+2. Crear `.env.prod` **en el servidor**, con las claves generadas allí y sin mostrarlas. Se usan claves hexadecimales
+   (`openssl rand -hex 32`, 64 caracteres): no traen `/`, `+` ni `=`, que rompen `sed`, el `.env` o psql.
+
+   ```bash
+   cd ~/cafeoccidente/deploy/digitalocean
+   [ -e .env.prod ] && { echo "Ya existe: no lo toco"; exit 1; }
+   umask 077 && cp .env.prod.example .env.prod
+   clave() { openssl rand -hex 32; }
+   sed -i -e "s|^DOMINIO=.*|DOMINIO=compras.cafeoccidente.co|" \
+          -e "s|^DB_HOST=.*|DB_HOST=private-...db.ondigitalocean.com|" \
+          -e "s|^DB_POOL_MAX=.*|DB_POOL_MAX=10|" \
+          -e "s|^FLYWAY_PASSWORD=.*|FLYWAY_PASSWORD=$(clave)|" -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(clave)|" \
+          -e "s|^JWT_SECRET=.*|JWT_SECRET=$(clave)|" -e "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=$(clave)|" .env.prod
+   grep -E '=cambiar$' .env.prod | cut -d= -f1        # solo deben quedar SPACES_KEY y SPACES_SECRET
+   cd ~/cafeoccidente && git check-ignore -v deploy/digitalocean/.env.prod deploy/digitalocean/certs/ca-certificate.crt
+   ```
+
+   Si `git check-ignore` no muestra los dos archivos, **detenerse**: no están ignorados.
+
+### Llaves de Spaces
+
+Las escribe quien administra, en su terminal, sin que se vean. Un script pequeño en el servidor las pide con
+`read -rs`, valida que no estén vacías ni traigan espacios, reemplaza solo `SPACES_KEY` y `SPACES_SECRET` (con `awk` y
+`ENVIRON`, no en la línea de comandos), deja el archivo en `600` y muestra solo el largo de cada valor:
+
+```bash
+printf 'Access Key: '; read -rs KEY; echo; printf 'Secret: '; read -rs SECRET; echo
+[ -n "$KEY" ] && [ -n "$SECRET" ] || { echo "Vacio: no cambio nada"; exit 1; }
+umask 077; TMP=$(mktemp .env.prod.XXXXXX)
+KEY="$KEY" SECRET="$SECRET" awk '/^SPACES_KEY=/ {print "SPACES_KEY=" ENVIRON["KEY"]; next}
+  /^SPACES_SECRET=/ {print "SPACES_SECRET=" ENVIRON["SECRET"]; next} {print}' .env.prod > "$TMP" && mv "$TMP" .env.prod
+```
+
+Se corre con `ssh -t` (para que `read -rs` no muestre lo que se escribe). Después:
+`$C up -d --force-recreate --no-deps backup` para que el contenedor lea la llave nueva.
+
+### Base, DNS y arranque
 
 1. **DNS**: registro `A` del `DOMINIO` → IP pública del Droplet. Esperar a que resuelva
    (`dig +short compras.ejemplo.com`).
-2. **Usuarios de la base** (una sola vez; pide la clave de `doadmin`, que no queda guardada):
+2. **Usuarios de la base** (una sola vez; pide la clave de `doadmin`, que no queda guardada). Con `ssh -t`:
 
    ```bash
    ./crear-usuarios-bd.sh
@@ -144,7 +277,11 @@ mkdir -p certs && nano certs/ca-certificate.crt   # pegar el certificado de la b
    - `FLYWAY_USER`: dueño de la base y del esquema.
    - `DB_USER`: la app, con solo filas.
 
-   Se puede correr dos veces sin cambiar nada ni las claves.
+   Se puede correr dos veces sin cambiar nada ni las claves. Al final `\l DB_NAME` no debe tener la línea `=Tc/…`
+   (`PUBLIC` sin acceso). Hasta el #159 el `REVOKE` corría como `doadmin`, que no es dueño, y PostgreSQL solo
+   avisaba (`no privileges could be revoked`). Una base creada antes se corrige como su dueño, conectado con
+   `FLYWAY_USER`:
+   `REVOKE ALL ON DATABASE cafeoccidente FROM PUBLIC; GRANT CONNECT ON DATABASE cafeoccidente TO cafeoccidente_migrador, cafeoccidente_app, doadmin;`
 3. **Arrancar**:
 
    ```bash
@@ -160,21 +297,41 @@ $C logs backend | grep -E "now at version|up to date|Started BackendApplication|
 ```
 
 Lo que debe aparecer:
-- **Flyway:** `Successfully applied 36 migrations ... now at version v36` (o `Current version ... 36` si ya estaba).
-- **Arranque:** `Started BackendApplication`, sin líneas `ERROR`.
+- **Flyway:** `Successfully applied 36 migrations ... now at version v36` (o `Schema "public" is up to date` si ya
+  estaba).
+- **Arranque:** `Started BackendApplication`, sin líneas `ERROR`. Una línea `WARN ... InitializeUserDetailsManagerConfigurer`
+  aparece en el filtro porque su texto dice «ERROR», pero es solo un aviso: el proyecto usa su propio
+  `AuthenticationProvider` a propósito.
 - **HTTPS:** `curl -sI https://DOMINIO/` responde `200` con las cabeceras `Strict-Transport-Security`,
   `Content-Security-Policy` y `X-Frame-Options: DENY`.
 - **Redirección:** `curl -sI http://DOMINIO/` responde `308` hacia `https://`.
 - **API sin sesión:** `curl -s -o /dev/null -w "%{http_code}" https://DOMINIO/api/me` responde `401`.
-- **Respaldo:** `$C exec backup respaldo.sh ahora` termina con `Respaldo listo: spaces:...`. Se ve en el bucket.
+- **Respaldo:** `$C exec backup respaldo.sh ahora` termina con `Respaldo listo: spaces:...`. Se ve en el bucket
+  (`$C exec backup restaurar.sh --lista`) y en el servidor no queda ningún `.dump`.
+- **Respaldo diario:** al día siguiente, `$C logs --since 24h backup` debe mostrar `Respaldo listo:` de las 23:00.
+
+### Correr scripts desde el PC
+
+Para que cada paso quede escrito antes de correrlo (y no se corte al copiarlo), se guarda en un archivo **fuera del
+repositorio**, se revisa y se manda al servidor por la entrada estándar:
+
+```bash
+SSH_AUTH_SOCK=/tmp/cafe-agent.sock ssh despliegue@IP 'bash -s' < /c/Users/USUARIO/Documents/paso.sh
+```
+
+Dentro de esos scripts, **todo `docker exec` / `$C exec` lleva `</dev/null`**. `docker exec` lee la entrada estándar y,
+con `bash -s`, la entrada es el resto del script: se lo come y el script termina «bien» sin correr lo demás.
 
 ## 8. El Administrador
 
 - El backend crea el usuario `ADMIN_USERNAME` con `ADMIN_PASSWORD` en su primer arranque (solo si no existe).
 - Entrar a `https://DOMINIO` con ese usuario y **cambiar la clave** en Gestión de usuarios.
 - Después se crean los usuarios de los puntos desde la web.
-- `ADMIN_PASSWORD` solo se usa si el usuario no existe. Después del primer arranque se puede dejar en blanco en el
-  `.env.prod`.
+- La clave inicial la lee quien administra, en su terminal (no se manda por chat):
+  `ssh despliegue@IP "grep '^ADMIN_PASSWORD=' ~/cafeoccidente/deploy/digitalocean/.env.prod"`.
+- `ADMIN_PASSWORD` solo se usa si el usuario no existe (`AdminUserSeeder` no lo valida si ya existe). Después de
+  cambiar la clave se deja vacío, sin reiniciar nada:
+  `sed -i 's/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=/' .env.prod && grep -c '^ADMIN_PASSWORD=$' .env.prod` (debe dar `1`).
 
 ## 9. Día de la carga definitiva (desde el PC)
 
@@ -217,15 +374,23 @@ Lo que debe aparecer:
 
 ## 10. Actualizar después
 
+Después del merge del PR de `develop` a `main`, nunca antes. En el servidor no se cambia código a mano.
+
 ```bash
-cd ~/cafeoccidente && git switch main && git pull
+set -euo pipefail
+cd ~/cafeoccidente
+git status --short                          # debe salir vacío
+git switch main && git pull --ff-only       # si no es un avance limpio, se detiene
+git log -1 --oneline
 cd deploy/digitalocean
 C="docker compose -f docker-compose.prod.yml --env-file .env.prod"
-$C exec backup respaldo.sh ahora            # respaldo antes, a Spaces
+$C exec -T backup respaldo.sh ahora </dev/null   # respaldo antes, a Spaces
 $C up -d --build
 $C logs backend | grep -E "now at version|up to date|Started BackendApplication|ERROR"
 ```
 
+- Si el PR solo cambia un servicio, se recrea solo ese, sin arrastrar a los demás. Ej., solo el respaldo:
+  `$C up -d --build --no-deps backup`, y luego `$C exec -T backup printenv VARIABLE </dev/null` para comprobarlo.
 - Si el PR trae migraciones, Flyway las aplica al arrancar. Ver la sección «Al desplegar» del PR de `develop` a `main`.
 - Los navegadores toman la versión nueva solos (README, sección 4).
 
@@ -239,5 +404,38 @@ $C logs backend | grep -E "now at version|up to date|Started BackendApplication|
 - Detiene el backend y restaura en **una sola transacción**: si algo falla, la base queda como estaba.
 - Luego vuelve a arrancar el backend. Al arrancar, Flyway (`afterMigrate.sql`) vuelve a quitarle a la app los
   permisos de cambiar `anulaciones` y el historial de Flyway (`pg_restore` los devuelve por los privilegios por defecto).
+- Siempre con el **nombre exacto** del respaldo que sale en la lista, nunca «el último».
 - Para volver a un momento exacto de los últimos 7 días está también la restauración del propio clúster
   (*Backups → Restore*). Crea un clúster nuevo; luego se cambia `DB_HOST` en `.env.prod`.
+
+### Prueba de restauración
+
+Se hizo el 1-dic-2026 sobre producción, **sin datos reales todavía** (solo Flyway y `admin`), con el respaldo
+`cafeoccidente_20261201_0934.dump`: la base quedó idéntica. Con datos reales se prueba restaurando en otra base, no en
+la de producción.
+
+1. Comprobar que el respaldo exacto está en Spaces: `$C exec -T backup restaurar.sh --lista </dev/null | grep -F " NOMBRE.dump"`.
+2. **Foto antes**, solo lectura como `FLYWAY_USER`, guardada en un archivo del servidor (solo conteos y una huella):
+
+   ```sql
+   -- Filas de todas las tablas
+   SELECT 'filas ' || table_name || ' = ' ||
+          (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', table_name),
+                                               false, true, '')))[1]::text
+   FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name;
+   -- Huella de usuarios (todas las columnas)
+   SELECT 'huella usuarios = ' || md5(string_agg(u::text, '|' ORDER BY u.id)) FROM usuarios u;
+   -- Version de Flyway
+   SELECT 'flyway = ' || version FROM flyway_schema_history
+   WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1;
+   -- Lo que afterMigrate.sql le quita a la app (todo f) y lo que si puede (t)
+   SELECT 'app ' || t || ' ' || p || ' = ' || has_table_privilege('cafeoccidente_app', t, p)
+   FROM (VALUES ('anulaciones','UPDATE'), ('anulaciones','DELETE'), ('anulaciones','TRUNCATE'),
+                ('flyway_schema_history','INSERT'), ('flyway_schema_history','UPDATE'),
+                ('flyway_schema_history','DELETE'), ('usuarios','SELECT'), ('anulaciones','INSERT')) AS x(t, p);
+   ```
+
+3. Restaurar con el procedimiento real: `echo SI | ./restaurar-spaces.sh NOMBRE.dump`.
+4. Esperar el arranque y leer solo el log desde la restauración (`$C logs --since <hora UTC> backend`): Flyway
+   `up to date` y `Started BackendApplication`, sin errores.
+5. **Foto después** y `diff` contra la de antes: debe salir idéntico. Luego borrar los dos archivos por su nombre exacto.
