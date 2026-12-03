@@ -1,0 +1,86 @@
+<div class="h-screen bg-gradient-to-br from-panel-sky to-panel-cyan p-4" *ngIf="data() as d">
+  <app-access-window [title]="d.windowTitle" bodyClass="bg-white" closeRoute="/menu-principal">
+    <div class="flex h-full flex-col gap-4 overflow-auto p-6">
+      <p
+        data-testid="simulation-banner"
+        class="rounded-lg border-4 border-red-600 bg-red-50 px-4 py-3 text-center text-2xl font-extrabold tracking-wide text-red-700"
+      >
+        {{ d.banner }}
+      </p>
+
+      <div class="grid grid-cols-[1fr_1fr] gap-6">
+        <div class="flex flex-col gap-3">
+          <label class="flex items-center gap-3 text-sm">
+            <span class="w-40 font-semibold text-slate-700">{{ d.kindLabel }}</span>
+            <select
+              data-testid="kind"
+              class="flex-1 rounded border border-slate-300 px-2 py-1"
+              (change)="setKind($any($event.target).value)"
+            >
+              <option *ngFor="let k of d.kinds" [value]="k.value" [selected]="k.value === kind()">{{ k.label }}</option>
+            </select>
+          </label>
+
+          <label class="flex items-center gap-3 text-sm">
+            <span class="w-40 font-semibold text-slate-700">{{ d.fundLabel }}</span>
+            <select class="flex-1 rounded border border-slate-300 px-2 py-1" (change)="fundId.set(+$any($event.target).value)">
+              <option *ngFor="let f of funds()" [value]="f.id" [selected]="f.id === chosenFund()">{{ f.code }}</option>
+            </select>
+          </label>
+
+          <label *ngIf="kind() === 'DRY'" class="flex items-center gap-3 text-sm">
+            <span class="w-40 font-semibold text-slate-700">{{ d.specialLabel }}</span>
+            <select data-testid="special" class="flex-1 rounded border border-slate-300 px-2 py-1" (change)="special.set($any($event.target).value)">
+              <option *ngFor="let s of d.specials" [value]="s" [selected]="s === special()">{{ s }}</option>
+            </select>
+          </label>
+
+          <label class="flex items-center gap-3 text-sm">
+            <span class="w-40 font-semibold text-slate-700">{{ d.idNumberLabel }}</span>
+            <input
+              data-testid="id-number"
+              class="flex-1 rounded border border-slate-300 px-2 py-1"
+              inputmode="numeric"
+              [value]="idNumber()"
+              (input)="idNumber.set($any($event.target).value)"
+            />
+          </label>
+          <p class="text-xs text-slate-500">{{ d.idNumberHint }}</p>
+
+          <label *ngIf="!hasIdNumber()" class="flex items-center gap-3 text-sm">
+            <span class="w-40 font-semibold text-slate-700">{{ d.sellerKindLabel }}</span>
+            <select data-testid="seller-kind" class="flex-1 rounded border border-slate-300 px-2 py-1" (change)="sellerKind.set($any($event.target).value)">
+              <option value="" [selected]="!sellerKind()"></option>
+              <option *ngFor="let s of d.sellerKinds" [value]="s.value" [selected]="s.value === sellerKind()">{{ s.label }}</option>
+            </select>
+          </label>
+
+          <label *ngFor="let f of fields()" data-testid="simulation-field" class="flex items-center gap-3 text-sm">
+            <span class="w-40 font-semibold text-slate-700">{{ f.label }}</span>
+            <input
+              class="flex-1 rounded border border-slate-300 px-2 py-1 text-right"
+              inputmode="decimal"
+              [value]="values()[f.key] ?? ''"
+              (input)="setValue(f.key, $any($event.target).value)"
+            />
+          </label>
+
+          <div class="pt-2">
+            <app-button data-testid="simulate" [label]="d.simulateLabel" variant="access" (pressed)="simulate()"></app-button>
+          </div>
+          <p *ngIf="error() as e" class="text-sm text-red-700">{{ e }}</p>
+        </div>
+
+        <div *ngIf="result() as r" class="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <p class="text-base font-bold text-blue-900">{{ d.resultTitle }}</p>
+          <p *ngIf="r.sellerName" class="text-sm text-slate-700">{{ d.sellerLabel }}: {{ r.sellerName }}</p>
+          <div *ngFor="let row of resultRows()" class="flex justify-between border-b border-slate-200 py-1 text-sm"
+               [attr.data-testid]="'result-' + row.key">
+            <span class="text-slate-600">{{ row.label }}</span>
+            <span class="font-semibold text-slate-900">{{ row.value }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </app-access-window>
+</div>
