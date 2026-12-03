@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 
-/** Misma regla que UserRequest.password en el backend (Pattern): minimo 8 caracteres, letras y numeros. */
-const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+/** Misma regla que UserRequest.password en el backend (Pattern): minimo 10 caracteres, letras y numeros (3-dic). */
+const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{10,}$/;
 
 /** Orden de captura y de avance de foco al presionar Enter. */
 const FOCUS_ORDER: readonly string[] = ['username', 'idNumber', 'password', 'roleId', 'agencyId'];
@@ -23,6 +23,11 @@ function apiError(err: HttpErrorResponse): string | undefined {
   return (fieldError as string | undefined) ?? err.error?.message;
 }
 
+/** Texto sin espacios de mas, o null si queda vacio. */
+function orNull(value: string): string | null {
+  return value.trim() || null;
+}
+
 /** Ruta a la que vuelve la pantalla al crear el usuario con exito (misma que closeRoute del access-window). */
 const CLOSE_ROUTE = '/menu-principal';
 
@@ -34,7 +39,7 @@ import { ContentService } from '../../core/services/content.service';
 import { NavigationService } from '../../core/services/navigation.service';
 import { RoleService } from '../../core/services/role.service';
 import { UserService } from '../../core/services/user.service';
-import { AccessWindowComponent, AppButtonComponent } from '../../shared/ui';
+import { AccessWindowComponent, AppButtonComponent, PasswordToggleComponent } from '../../shared/ui';
 import { UserManagementContent } from './user-management.model';
 import { changedByKeyboard } from '../../shared/utils/select-keys';
 import { saveOnce } from '../../shared/utils/save-once';
@@ -44,7 +49,7 @@ import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-d
 @Component({
   selector: 'app-user-management',
   standalone: true,
-  imports: [ConfirmDialogComponent, CommonModule, FormsModule, AccessWindowComponent, AppButtonComponent],
+  imports: [ConfirmDialogComponent, CommonModule, FormsModule, AccessWindowComponent, AppButtonComponent, PasswordToggleComponent],
   templateUrl: './user-management.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -70,8 +75,17 @@ export class UserManagementComponent {
   agencyId: number | null = null;
   readonly userError = signal<string | null>(null);
 
-  /** Usuario en edicion y sus valores (fase 3, C4). */
+  /** El ojito de la contrasena (pedido del 3-dic), al crear y al editar. */
+  readonly showPassword = signal(false);
+  readonly showEditPassword = signal(false);
+
+  /** Usuario en edicion y sus valores (fase 3, C4; todos los datos desde el pedido del 3-dic). */
   readonly editing = signal<User | null>(null);
+  editUsername = '';
+  editFirstName = '';
+  editSecondName = '';
+  editLastName = '';
+  editSecondLastName = '';
   editRoleId: number | null = null;
   editAgencyId: number | null = null;
   editActive = true;
@@ -79,6 +93,10 @@ export class UserManagementComponent {
   editIdNumber = '';
   readonly editError = signal<string | null>(null);
   readonly editNotice = signal<string | null>(null);
+  /** Eliminar pregunta antes (pedido del 3-dic). */
+  readonly confirmingDelete = signal(false);
+  readonly deleteMessage = computed(() =>
+    (this.page()?.deleteConfirm ?? '').replace('{username}', this.editing()?.username ?? ''));
 
   /** Hay un guardado en curso: los botones que guardan quedan deshabilitados y Enter no vuelve a enviar. */
   readonly saving = signal(false);
@@ -192,17 +210,24 @@ export class UserManagementComponent {
   startEdit(user: User): void {
     this.editError.set(null);
     this.editNotice.set(null);
+    this.confirmingDelete.set(false);
+    this.showEditPassword.set(false);
+    this.editUsername = user.username;
+    this.editIdNumber = user.idNumber ?? '';
+    this.editFirstName = user.firstName ?? '';
+    this.editSecondName = user.secondName ?? '';
+    this.editLastName = user.lastName ?? '';
+    this.editSecondLastName = user.secondLastName ?? '';
     this.editRoleId = user.roleId;
     this.editAgencyId = user.agencyId;
     this.editActive = user.active;
     this.editPassword = '';
-    this.editIdNumber = '';
     this.editing.set(user);
     // Pedido del 18-nov: el cuadro sale arriba; la pantalla sube a el y el cursor queda en su primer campo.
     setTimeout(() => {
       const box = this.elementRef.nativeElement.querySelector('[data-testid="edit-user"]') as HTMLElement | null;
       box?.scrollIntoView({ block: 'start' });
-      (box?.querySelector('[data-edit-first], [data-edit-role]') as HTMLElement | null)?.focus();
+      (box?.querySelector('[data-edit-key="username"]') as HTMLElement | null)?.focus();
     });
   }
 
@@ -216,7 +241,8 @@ export class UserManagementComponent {
       return;
     }
     const user = this.editing();
-    if (!user || !this.editRoleId || !this.editAgencyId) {
+    const username = this.editUsername.trim();
+    if (!user || !username || !this.editRoleId || !this.editAgencyId) {
       return;
     }
     this.editError.set(null);
@@ -227,11 +253,16 @@ export class UserManagementComponent {
     this.saving.set(true);
     this.userService
       .update(user.id, {
+        username,
+        idNumber: this.editIdNumber || null,
+        firstName: orNull(this.editFirstName),
+        secondName: orNull(this.editSecondName),
+        lastName: orNull(this.editLastName),
+        secondLastName: orNull(this.editSecondLastName),
         roleId: this.editRoleId,
         agencyId: this.editAgencyId,
         active: this.editActive,
         password: this.editPassword || null,
-        idNumber: this.editIdNumber || null,
       })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
@@ -255,6 +286,32 @@ export class UserManagementComponent {
     saveOnce(this.saving, () => this.userService.unlock(user.id), {
       next: () => this.editNotice.set(this.page()?.userUnlockedMessage ?? null),
       error: (err: HttpErrorResponse) => this.editError.set(apiError(err) ?? this.page()?.errorMessage ?? null),
+    });
+  }
+
+  askDelete(): void {
+    this.editError.set(null);
+    this.editNotice.set(null);
+    this.confirmingDelete.set(true);
+  }
+
+  /** Solo se elimina un usuario sin registros: si tiene, el servidor dice que se desactive y no se borra nada. */
+  confirmDelete(): void {
+    const user = this.editing();
+    if (!user) {
+      return;
+    }
+    saveOnce(this.saving, () => this.userService.delete(user.id), {
+      complete: () => {
+        this.confirmingDelete.set(false);
+        this.users.update((list) => list.filter((u) => u.id !== user.id));
+        this.editing.set(null);
+        this.editNotice.set(this.page()?.userDeletedMessage ?? null);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.confirmingDelete.set(false);
+        this.editError.set(apiError(err) ?? this.page()?.errorMessage ?? null);
+      },
     });
   }
 }
