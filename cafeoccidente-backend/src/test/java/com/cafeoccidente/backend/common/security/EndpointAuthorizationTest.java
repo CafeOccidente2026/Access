@@ -26,6 +26,7 @@ import com.cafeoccidente.backend.purchases.future.service.FuturePurchaseRestoreS
 import com.cafeoccidente.backend.purchases.future.service.FuturePurchaseService;
 import com.cafeoccidente.backend.purchases.greencoffee.service.GreenCoffeePurchaseService;
 import com.cafeoccidente.backend.purchases.husk.service.HuskPurchaseService;
+import com.cafeoccidente.backend.purchases.simulation.service.PurchaseSimulationService;
 import com.cafeoccidente.backend.purchases.shared.repository.AgencyRepository;
 import com.cafeoccidente.backend.purchases.shared.service.AgencyService;
 import com.cafeoccidente.backend.purchases.shared.repository.FundRepository;
@@ -173,6 +174,8 @@ class EndpointAuthorizationTest {
             add(ADMIN_USER, post, base + "/preview");
             add(ADMIN_USER, get, base + "/next-invoice-number");
         }
+        // Simulador de compra (pedido del area, 3-dic): el fiel y el Administrador; Operaciones no.
+        add(ADMIN_USER, post, "/api/purchases/simulation");
         add(ADMIN_USER, get, "/api/purchases/dry-coffee/special-info", "/api/purchases/dry-coffee/special-info?fundId=1&specialType=X");
         add(ADMIN_USER, get, "/api/purchases/dry-coffee/quality-percentages");
         add(ADMIN_USER, get, "/api/purchases/green-coffee/announcement-info");
@@ -320,6 +323,7 @@ class EndpointAuthorizationTest {
     @MockitoBean private FuturePurchaseRestoreService futurePurchaseRestoreService;
     @MockitoBean private GreenCoffeePurchaseService greenCoffeePurchaseService;
     @MockitoBean private HuskPurchaseService huskPurchaseService;
+    @MockitoBean private PurchaseSimulationService purchaseSimulationService;
     @MockitoBean private GrowerService growerService;
     @MockitoBean private SuppliesEntryService suppliesEntryService;
     @MockitoBean private SuppliesReportService suppliesReportService;
