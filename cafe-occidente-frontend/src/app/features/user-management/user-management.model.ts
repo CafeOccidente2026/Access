@@ -39,4 +39,5 @@ export interface UserManagementContent {
   readonly deleteConfirm: string;
   readonly deleteCancel: string;
   readonly userDeletedMessage: string;
+  readonly allowedAgenciesLabel: string;
 }

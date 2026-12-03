@@ -38,5 +38,6 @@
   "deleteButton": "Eliminar",
   "deleteConfirm": "¿Eliminar el usuario {username}? Solo se puede si no tiene ningún registro, y no se puede deshacer.",
   "deleteCancel": "Cancelar",
-  "userDeletedMessage": "Usuario eliminado."
+  "userDeletedMessage": "Usuario eliminado.",
+  "allowedAgenciesLabel": "También trabaja en"
 }
