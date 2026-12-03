@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Type, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { defer, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ContentService } from '../../core/services/content.service';
@@ -16,7 +16,7 @@ import { PurchaseSimulatorService } from '../purchase-simulator/purchase-simulat
 import { DryCoffeeFormComponent } from './dry-coffee/dry-coffee-form';
 import { GreenCoffeeFormComponent } from './green-coffee/green-coffee-form';
 import { HuskFormComponent } from './husk/husk-form';
-import { PURCHASE_SIMULATION } from './simulation-mode';
+import { PURCHASE_SIMULATION } from '../../shared/utils/purchase-simulation';
 
 /**
  * Simulador gemelo (pedido del área, 3-dic): las tres pantallas reales de compra con el modo simulación. No piden
@@ -69,6 +69,7 @@ const CASES: readonly Case[] = [
 
 describe.each(CASES)('$name en modo simulación', ({ kind, component: type, formKey, values }) => {
   let purchase: Record<string, ReturnType<typeof vi.fn>>;
+  let invoiceRequests: number;
   let simulate: ReturnType<typeof vi.fn>;
   let sellerKind: ReturnType<typeof signal<SellerKind | null>>;
   let form: SimulatedForm;
@@ -76,9 +77,11 @@ describe.each(CASES)('$name en modo simulación', ({ kind, component: type, form
   beforeEach(() => {
     TestBed.resetTestingModule();
     localStorage.setItem('cafeoccidente.agencyName', 'Buesaco');
+    invoiceRequests = 0;
     purchase = {
       funds: vi.fn(() => of([{ id: 1, code: 'RP', name: 'Resolución Propia' }])),
-      nextInvoiceNumber: vi.fn(() => of({ invoiceNumber: 100, prefix: 'SDBU', warning: null })),
+      // Cuenta las peticiones reales (suscripciones), no las veces que se arma el observable.
+      nextInvoiceNumber: vi.fn(() => defer(() => (invoiceRequests++, of({ invoiceNumber: 100, prefix: 'SDBU', warning: null })))),
       announcementInfo: vi.fn(() => of(announcement)),
       specialInfo: vi.fn(() => of(announcement)),
       qualityPercentages: vi.fn(() => of({ wastePercentage: 12, defectivePercentage: 8, healthyStoredWeight: 200, healthyPercentage: 90 })),
@@ -113,7 +116,7 @@ describe.each(CASES)('$name en modo simulación', ({ kind, component: type, form
 
   it('no pide consecutivo de factura y deja vacíos Prefijo y No. Factura', () => {
     fill();
-    expect(purchase['nextInvoiceNumber']).not.toHaveBeenCalled();
+    expect(invoiceRequests).toBe(0);
     const fields = Object.values(form.viewContent()!).flat().filter((f) => (f as { key?: string })?.key);
     const value = (key: string) => (fields.find((f) => (f as { key: string }).key === key) as { value?: unknown } | undefined)?.value;
     expect(value('invoiceNumber') ?? '').toBe('');
@@ -147,9 +150,8 @@ describe.each(CASES)('$name en modo simulación', ({ kind, component: type, form
     expect(simulate.mock.calls.at(-1)![0]).toMatchObject({ sellerKind: 'ASOCIACION' });
   });
 
-  it('no muestra Imprimir y print() no guarda aunque todo esté lleno', () => {
+  it('print() no guarda aunque todo esté lleno', () => {
     fill();
-    expect(form.viewContent()!.reprintButtonLabel).toBeUndefined();
     form.print();
     expect(purchase['create']).not.toHaveBeenCalled();
   });

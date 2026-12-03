@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import dry from '../../../../../public/assets/data/purchase-form-dry.json';
 import { PurchaseFormContent } from '../../../core/models';
+import { PURCHASE_SIMULATION } from '../../utils/purchase-simulation';
 import { PurchaseFormViewComponent } from './purchase-form-view';
 
 describe('PurchaseFormViewComponent', () => {
@@ -41,5 +43,16 @@ describe('PurchaseFormViewComponent', () => {
 
     expect(document.activeElement?.textContent?.trim()).toBe('Imprimir Manifiesto');
     fixture.nativeElement.remove();
+  });
+
+  it('en el simulador de compra no muestra Imprimir', () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: PURCHASE_SIMULATION, useValue: { sellerKind: signal(null) } }],
+    });
+    const fixture = TestBed.createComponent(PurchaseFormViewComponent);
+    fixture.componentRef.setInput('content', { ...(dry as unknown as PurchaseFormContent), reprintButtonLabel: 'Imprimir' });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-print]')).toBeNull();
   });
 });
