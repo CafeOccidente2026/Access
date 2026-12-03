@@ -179,8 +179,8 @@ class UserIntegrationTest {
         long other = user("hu08_otro", Roles.USUARIO, null).getId();
 
         for (UserUpdateRequest change : new UserUpdateRequest[] {
-                new UserUpdateRequest("hu08_ultimo", null, null, null, null, null, roleId(Roles.ADMINISTRADOR), 1L, false, null),
-                new UserUpdateRequest("hu08_ultimo", null, null, null, null, null, roleId(Roles.USUARIO), 1L, true, null)}) {
+                new UserUpdateRequest("hu08_ultimo", null, null, null, null, null, roleId(Roles.ADMINISTRADOR), 1L, false, null, null),
+                new UserUpdateRequest("hu08_ultimo", null, null, null, null, null, roleId(Roles.USUARIO), 1L, true, null, null)}) {
             assertThatThrownBy(() -> userService.update(last.getId(), change, other))
                     .isInstanceOf(BusinessRuleException.class)
                     .hasMessage("Debe quedar al menos un Administrador activo");
