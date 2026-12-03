@@ -15,6 +15,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByIdNumber(String idNumber);
 
+    boolean existsByIdNumberAndIdNot(String idNumber, Long id);
+
+    boolean existsByUsernameIgnoreCase(String username);
+
+    boolean existsByUsernameIgnoreCaseAndIdNot(String username, Long id);
+
     /** Bloquea los usuarios activos de un rol: dos cambios a la vez no pueden dejar el sistema sin Administrador. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.active = true AND u.role.name = :role")
