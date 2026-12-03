@@ -1,5 +1,6 @@
 package com.cafeoccidente.backend.purchases.greencoffee.service;
 
+import com.cafeoccidente.backend.purchases.shared.dto.PurchaseSeller;
 import com.cafeoccidente.backend.purchases.greencoffee.dto.AnnouncementInfoResponse;
 import com.cafeoccidente.backend.purchases.greencoffee.dto.GreenCoffeePurchaseRequest;
 import com.cafeoccidente.backend.purchases.greencoffee.dto.GreenCoffeePurchaseResponse;
@@ -18,6 +19,12 @@ public interface GreenCoffeePurchaseService {
 
     /** Recalcula la cascada completa sin persistir. */
     GreenCoffeePurchaseCalculation preview(GreenCoffeePurchaseRequest request);
+
+    /**
+     * Simulador de compra (3-dic): el mismo calculo de la vista previa, con el anuncio vigente y el vendedor ya resuelto
+     * (solo lectura). No guarda nada; solo compra normal.
+     */
+    GreenCoffeePurchaseCalculation simulate(GreenCoffeePurchaseRequest request, PurchaseSeller seller);
 
     /** Factura: siguiente consecutivo propio de VERDES. */
     NextInvoiceNumberResponse nextInvoiceNumber();

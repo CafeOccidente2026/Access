@@ -16,4 +16,10 @@ public interface PurchaseSellerService {
      * su fila de historial. Nunca sobrescribe un dato que ya existe.
      */
     PurchaseSeller resolveAndComplete(String idNumber, String typedAddress, String typedCellphone);
+
+    /**
+     * Simulador de compra: el tercero de esa cedula, solo lectura y sin exigir direccion ni celular (no hay factura).
+     * Una cedula que no existe se informa; nunca se crea.
+     */
+    PurchaseSeller forSimulation(String idNumber);
 }

@@ -248,6 +248,14 @@ public class GreenCoffeePurchaseServiceImpl implements GreenCoffeePurchaseServic
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public GreenCoffeePurchaseCalculation simulate(GreenCoffeePurchaseRequest request, PurchaseSeller seller) {
+        PurchaseContext context = purchaseContextService.forSimulation(request.fundId(), SPECIAL_TYPE, seller);
+        GreenCoffeeSampleRule.require(context.controlRecord(), sampleFormulas);
+        return runCalculation(request, context);
+    }
+
+    @Override
     public GreenCoffeePurchaseCalculation preview(GreenCoffeePurchaseRequest request) {
         PurchaseContext context = purchaseContextService.forPreview(
                 request.fundId(), SPECIAL_TYPE, started(request.fundId(), request.startedAnnouncementNumber()),
