@@ -258,6 +258,13 @@ public class DryCoffeePurchaseServiceImpl implements DryCoffeePurchaseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public DryCoffeePurchaseCalculation simulate(DryCoffeePurchaseRequest request, PurchaseSeller seller) {
+        return runCalculation(request,
+                purchaseContextService.forSimulation(request.fundId(), request.specialType(), seller));
+    }
+
+    @Override
     public DryCoffeePurchaseCalculation preview(DryCoffeePurchaseRequest typed) {
         requireDelivery(typed);
         DryCoffeePurchaseRequest request = withDeliveryTare(typed);
@@ -320,7 +327,9 @@ public class DryCoffeePurchaseServiceImpl implements DryCoffeePurchaseService {
     /** Corre la cascada con el ControlRecord ya resuelto por el caller (evita pedirlo dos veces). */
     private DryCoffeePurchaseCalculation runCalculation(DryCoffeePurchaseRequest request, PurchaseContext context) {
         // Q8: en los cafes de programa la cedula tiene que estar en su programa NESS.
-        growerService.requireProgramToInvoice(request.idNumber(), request.specialType());
+        if (request.idNumber() != null && !request.idNumber().isBlank()) {
+            growerService.requireProgramToInvoice(request.idNumber(), request.specialType());
+        }
         // Q10: lo que el fiel ya vendio hoy en seco + verde + pasilla, en todas las agencias.
         DailyGrowerTotals dailyTotals = context.dailyTotals();
 

@@ -155,6 +155,13 @@ export const routes: Routes = [
           import('./features/purchases-menu/purchases-menu').then((m) => m.PurchasesMenuComponent),
       },
       {
+        // Simulador de compra (pedido del area, 3-dic): el fiel y el Administrador. No guarda nada.
+        path: 'simulador',
+        data: { roles: ['ADMINISTRADOR', 'USUARIO'] },
+        loadComponent: () =>
+          import('./features/purchase-simulator/purchase-simulator').then((m) => m.PurchaseSimulatorComponent),
+      },
+      {
         path: 'compras/cafe-seco',
         loadComponent: () =>
           import('./features/purchase-forms/dry-coffee/dry-coffee-form').then((m) => m.DryCoffeeFormComponent),

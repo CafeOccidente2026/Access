@@ -5,6 +5,7 @@ import com.cafeoccidente.backend.common.security.CurrentAgencyProvider;
 import com.cafeoccidente.backend.controlrecord.service.ControlRecordService;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementResponse;
 import com.cafeoccidente.backend.purchases.future.service.AnnouncementService;
+import com.cafeoccidente.backend.purchases.shared.dto.DailyGrowerTotals;
 import com.cafeoccidente.backend.purchases.shared.dto.PurchaseContext;
 import com.cafeoccidente.backend.purchases.shared.dto.PurchaseSeller;
 import com.cafeoccidente.backend.purchases.shared.entity.Agency;
@@ -15,6 +16,7 @@ import com.cafeoccidente.backend.purchases.shared.repository.GrowerDailyTotalsRe
 import com.cafeoccidente.backend.purchases.shared.service.ProductCodeResolver;
 import com.cafeoccidente.backend.purchases.shared.service.PurchaseContextService;
 import com.cafeoccidente.backend.purchases.shared.service.PurchaseSellerService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import org.springframework.stereotype.Service;
@@ -74,6 +76,12 @@ public class PurchaseContextServiceImpl implements PurchaseContextService {
         return context(fundId, specialType, announcement, seller);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public PurchaseContext forSimulation(Long fundId, String specialType, PurchaseSeller seller) {
+        return context(fundId, specialType, null, seller);
+    }
+
     private PurchaseContext context(
             Long fundId, String specialType, AnnouncementResponse announcement, PurchaseSeller seller) {
         Agency agency = agencyRepository.findById(currentAgencyProvider.currentAgencyId())
@@ -87,6 +95,8 @@ public class PurchaseContextServiceImpl implements PurchaseContextService {
                 announcement != null ? announcement : announcementService.findLatest(agency.getId(), fund.getId(), specialType),
                 controlRecordService.getActive(agency.getId()),
                 seller,
-                dailyTotals.sum(seller.idNumber(), LocalDate.now(clock)));
+                seller.idNumber().isBlank()
+                        ? new DailyGrowerTotals(BigDecimal.ZERO, BigDecimal.ZERO)
+                        : dailyTotals.sum(seller.idNumber(), LocalDate.now(clock)));
     }
 }

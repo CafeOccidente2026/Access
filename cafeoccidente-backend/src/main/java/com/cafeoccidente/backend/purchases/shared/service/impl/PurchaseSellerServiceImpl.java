@@ -63,6 +63,20 @@ public class PurchaseSellerServiceImpl implements PurchaseSellerService {
         return seller;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public PurchaseSeller forSimulation(String idNumber) {
+        Grower grower = grower(idNumber);
+        return new PurchaseSeller(
+                grower.getIdNumber(),
+                join(grower.getFirstName(), grower.getSecondName()),
+                join(grower.getLastName(), grower.getSecondLastName()),
+                grower.getGrowerType() == null ? "" : grower.getGrowerType().trim().toUpperCase(),
+                isBlank(grower.getAddress()) ? "" : grower.getAddress().trim(),
+                isBlank(grower.getPhone()) ? "" : grower.getPhone().trim(),
+                Boolean.TRUE.equals(grower.getIsAssociation()));
+    }
+
     private Grower grower(String idNumber) {
         Grower grower = growerRepository.findByIdNumber(idNumber == null ? "" : idNumber.trim())
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));

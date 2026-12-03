@@ -246,6 +246,10 @@ public class GrowerServiceImpl implements GrowerService {
     /** Mismo cruce cedula+Especial->Programa que usan findProgram/checkQuota (Form_COMPRAS.bas
      *  Cuadro_combinado61_AfterUpdate). Null si no hay match o es ambiguo sin Especial elegido. */
     private LegacyNessProgram findMatch(String idNumber, String specialType) {
+        // Simulador sin cedula (3-dic): no hay a quien buscarle programa ni cupo.
+        if (idNumber == null || idNumber.isBlank()) {
+            return null;
+        }
         List<LegacyNessProgram> matches = legacyNessProgramRepository.findByNormalizedCedula(idNumber.trim());
         if (matches.isEmpty()) {
             return null;

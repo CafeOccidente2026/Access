@@ -68,6 +68,14 @@ describe('MainMenuComponent (HU-01, HU-06)', () => {
     expect(el.querySelector('[data-testid="agencies"]')).toBeNull();
   });
 
+  it('simulador (3-dic): the User and the Administrator see Simulador de compra; Operaciones does not', () => {
+    expect(labels(render('USUARIO'))).toContain('Simulador de compra');
+    TestBed.resetTestingModule();
+    expect(labels(render('ADMINISTRADOR'))).toContain('Simulador de compra');
+    TestBed.resetTestingModule();
+    expect(labels(render('OPERACIONES'))).not.toContain('Simulador de compra');
+  });
+
   it('CA-3: Operaciones only sees Actualizar Anuncios (plus leaving the application)', () => {
     expect(labels(render('OPERACIONES'))).toEqual(['Actualizar Anuncios', 'Salir de la aplicación']);
   });

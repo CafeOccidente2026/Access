@@ -1,5 +1,6 @@
 package com.cafeoccidente.backend.purchases.drycoffee.service;
 
+import com.cafeoccidente.backend.purchases.shared.dto.PurchaseSeller;
 import com.cafeoccidente.backend.purchases.drycoffee.dto.DryCoffeePurchaseRequest;
 import com.cafeoccidente.backend.purchases.drycoffee.dto.DryCoffeePurchaseResponse;
 import com.cafeoccidente.backend.purchases.shared.dto.NextInvoiceNumberResponse;
@@ -21,6 +22,12 @@ public interface DryCoffeePurchaseService {
 
     /** Recalcula la cascada completa sin persistir (pasos Castigo/Descuento Fro/Otros Desctos). */
     DryCoffeePurchaseCalculation preview(DryCoffeePurchaseRequest request);
+
+    /**
+     * Simulador de compra (3-dic): el mismo calculo de la vista previa, con el anuncio vigente y el vendedor ya resuelto
+     * (solo lectura). No guarda nada; solo compra normal.
+     */
+    DryCoffeePurchaseCalculation simulate(DryCoffeePurchaseRequest request, PurchaseSeller seller);
 
     /** Factura: siguiente consecutivo dentro del rango autorizado (paso "Fondo"). */
     NextInvoiceNumberResponse nextInvoiceNumber();
