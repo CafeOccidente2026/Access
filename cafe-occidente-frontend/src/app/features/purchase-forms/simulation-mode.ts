@@ -1,23 +1,25 @@
-import { InjectionToken, Signal, effect, inject, untracked } from '@angular/core';
+import { ElementRef, effect, inject, signal, untracked } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
-import { PurchaseSimulationResponse, SellerKind, SimulationKind } from '../purchase-simulator/purchase-simulator.model';
+import { PURCHASE_SIMULATION } from '../../shared/utils/purchase-simulation';
+import { PurchaseSimulationResponse, SimulationKind } from '../purchase-simulator/purchase-simulator.model';
 import { PurchaseSimulatorService } from '../purchase-simulator/purchase-simulator.service';
+import { advanceFocus } from './form-focus';
 import { UnsavedCloseForm } from './unsaved-close';
 
-/**
- * Modo simulación de las pantallas de compra (pedido del área, 3-dic). Lo provee el Simulador de compra; en las
- * pantallas reales vale null. Es un token y no un input porque la pantalla pide el consecutivo en su constructor,
- * antes de que lleguen los inputs.
- */
-export interface PurchaseSimulation {
-  /** Tipo de vendedor elegido arriba; se usa cuando no se escribe cédula. */
-  readonly sellerKind: Signal<SellerKind | null>;
-}
+export type { PurchaseMessages } from './unsaved-close';
 
-export const PURCHASE_SIMULATION = new InjectionToken<PurchaseSimulation | null>('PURCHASE_SIMULATION', {
-  factory: () => null,
-});
+/** Las listas de campos de una pantalla de compra. */
+export interface PurchaseFields {
+  /** Los que digita el usuario. */
+  readonly editable: readonly string[];
+  /** Los requeridos para calcular e imprimir. */
+  readonly required: readonly string[];
+  /** Los que, confirmados en blanco, quedan en 0. */
+  readonly zeroIfEmpty: readonly string[];
+  /** El orden en que el foco salta de un campo al siguiente. */
+  readonly focusOrder: readonly string[];
+}
 
 /** Lo del vendedor: en la simulación es opcional (el servidor usa la cédula o el tipo de vendedor). */
 const SELLER_KEYS = ['idPart1', 'firstName', 'lastName', 'idType', 'address', 'cellphone'];
@@ -34,9 +36,18 @@ export abstract class SimulatableForm extends UnsavedCloseForm {
   /** null en la compra real. */
   readonly simulation = inject(PURCHASE_SIMULATION);
   private readonly simulator = inject(PurchaseSimulatorService);
+  private readonly host = inject(ElementRef);
+  /** Los campos ya confirmados: quedan de solo lectura. */
+  readonly locked = new Set<string>();
+  /** Se incrementa cuando hay que reconstruir el contenido (confirmar un campo, respuesta del servidor, reinicio). */
+  protected readonly tick = signal(0);
 
   /** Vista previa del cálculo de la pantalla; en la simulación también se repite al cambiar el tipo de vendedor. */
   protected abstract recalculate(): void;
+  /** Lo que dispara confirmar un campo (buscar el vendedor, pedir el anuncio, recalcular...). */
+  protected abstract runSideEffects(key: string): void;
+  /** Las listas de campos de la pantalla. */
+  protected abstract readonly fields: PurchaseFields;
 
   constructor() {
     super();
@@ -55,13 +66,48 @@ export abstract class SimulatableForm extends UnsavedCloseForm {
     }
   }
 
+  /** Lleva el foco al siguiente campo que toca llenar. */
+  protected readonly advanceFocus = (afterKey: string) => advanceFocus(this.host.nativeElement, this.fields.focusOrder, afterKey);
+
+  /** Café verde: sin la muestra lista no se digita nada. */
+  protected acceptsInput(): boolean {
+    return true;
+  }
+
+  /**
+   * Confirmar un campo (Enter o salir de él): un requerido vacío no avanza; un descuento vacío queda en 0. El campo
+   * se bloquea y el foco sigue. Cédula solo se bloquea cuando se encuentra el vendedor (hasta entonces se puede
+   * corregir), salvo en la simulación, donde en blanco se salta.
+   */
+  onFieldCommitted(key: string): void {
+    if (!this.acceptsInput() || !this.fields.editable.includes(key)) {
+      return;
+    }
+    const value = (this.model[key] ?? '').trim();
+    if (value === '' && this.required(this.fields.required).includes(key)) {
+      return;
+    }
+    if (value === '' && this.fields.zeroIfEmpty.includes(key)) {
+      this.model[key] = '0';
+    }
+    const advances = this.advances(key, value);
+    if (advances) {
+      this.locked.add(key);
+    }
+    this.runSideEffects(key);
+    this.tick.update((n) => n + 1);
+    if (advances) {
+      this.advanceFocus(key);
+    }
+  }
+
   /** Los requeridos de la pantalla, sin los del vendedor cuando se simula. */
   protected required(required: readonly string[]): readonly string[] {
     return this.simulation ? required.filter((k) => !SELLER_KEYS.includes(k)) : required;
   }
 
   /** Un campo confirmado bloquea y avanza; Cédula solo al encontrar el vendedor, o en blanco si se simula. */
-  protected advances(key: string, value: string): boolean {
+  private advances(key: string, value: string): boolean {
     return key !== 'idPart1' || (!!this.simulation && value === '');
   }
 
