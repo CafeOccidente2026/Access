@@ -91,8 +91,8 @@ class ChangeHistoryIntegrationTest {
         return jdbc.queryForObject("SELECT count(*) FROM historial_cambios", Long.class);
     }
 
-    private String userBody(String role, long agencyId, boolean active, String password) {
-        return "{\"roleId\": " + roles.findByName(role).orElseThrow().getId() + ", \"agencyId\": " + agencyId
+    private String userBody(String username, String role, long agencyId, boolean active, String password) {
+        return "{\"username\": \"" + username + "\", \"roleId\": " + roles.findByName(role).orElseThrow().getId() + ", \"agencyId\": " + agencyId
                 + ", \"active\": " + active + ", \"password\": " + (password == null ? "null" : "\"" + password + "\"")
                 + ", \"idNumber\": null}";
     }
@@ -125,32 +125,32 @@ class ChangeHistoryIntegrationTest {
 
     @Test
     void newUsersReassignmentsAndDeactivationsAreRecordedWithoutThePassword() throws Exception {
-        send(post("/api/users"), "{\"username\": \"hist_nuevo\", \"idNumber\": \"990000901\", \"password\": \"clave1234\","
+        send(post("/api/users"), "{\"username\": \"hist_nuevo\", \"idNumber\": \"990000901\", \"password\": \"clave12345\","
                 + " \"roleId\": " + roles.findByName(Roles.USUARIO).orElseThrow().getId() + ", \"agencyId\": 1}")
                 .andExpect(status().isCreated());
         Map<String, Object> created = last("USUARIO");
         assertThat(created).containsEntry("accion", "CREAR");
-        assertThat((String) created.get("despues")).contains("hist_nuevo").contains("USUARIO").doesNotContain("clave1234");
+        assertThat((String) created.get("despues")).contains("hist_nuevo").contains("USUARIO").doesNotContain("clave12345");
         long id = (Long) created.get("entidad_id");
 
-        send(put("/api/users/" + id), userBody(Roles.USUARIO, 4, true, null)).andExpect(status().isOk());
+        send(put("/api/users/" + id), userBody("hist_nuevo", Roles.USUARIO, 4, true, null)).andExpect(status().isOk());
         Map<String, Object> reassigned = last("USUARIO");
         assertThat(reassigned).containsEntry("accion", "REASIGNAR").containsEntry("agencia_id", 4L);
         assertThat((String) reassigned.get("antes")).contains("Buesaco");
         assertThat((String) reassigned.get("despues")).contains("El Tambo");
 
-        send(put("/api/users/" + id), userBody(Roles.OPERACIONES, 4, true, null)).andExpect(status().isOk());
+        send(put("/api/users/" + id), userBody("hist_nuevo", Roles.OPERACIONES, 4, true, null)).andExpect(status().isOk());
         assertThat(last("USUARIO")).containsEntry("accion", "MODIFICAR");
 
-        send(put("/api/users/" + id), userBody(Roles.OPERACIONES, 4, false, "secreta99")).andExpect(status().isOk());
+        send(put("/api/users/" + id), userBody("hist_nuevo", Roles.OPERACIONES, 4, false, "secreta999")).andExpect(status().isOk());
         Map<String, Object> deactivated = last("USUARIO");
         assertThat(deactivated).containsEntry("accion", "DESACTIVAR");
         String after = (String) deactivated.get("despues");
-        assertThat(after).contains("\"password\": \"cambiada\"").doesNotContain("secreta99");
+        assertThat(after).contains("\"password\": \"cambiada\"").doesNotContain("secreta999");
         String hash = jdbc.queryForObject("SELECT contrasena_hash FROM usuarios WHERE id = ?", String.class, id);
         assertThat(after).doesNotContain(hash);
 
-        send(put("/api/users/" + id), userBody(Roles.OPERACIONES, 4, true, null)).andExpect(status().isOk());
+        send(put("/api/users/" + id), userBody("hist_nuevo", Roles.OPERACIONES, 4, true, null)).andExpect(status().isOk());
         assertThat(last("USUARIO")).containsEntry("accion", "ACTIVAR");
     }
 
@@ -165,9 +165,9 @@ class ChangeHistoryIntegrationTest {
     @Test
     void aRejectedChangeLeavesNoRowAndAnUnchangedSaveNeitherDoes() throws Exception {
         long before = rows();
-        send(put("/api/users/" + admin.getId()), userBody(Roles.ADMINISTRADOR, 1, false, null))
+        send(put("/api/users/" + admin.getId()), userBody(admin.getUsername(), Roles.ADMINISTRADOR, 1, false, null))
                 .andExpect(status().isBadRequest());
-        send(put("/api/users/" + admin.getId()), userBody(Roles.ADMINISTRADOR, 1, true, null))
+        send(put("/api/users/" + admin.getId()), userBody(admin.getUsername(), Roles.ADMINISTRADOR, 1, true, null))
                 .andExpect(status().isOk());
         assertThat(rows()).isEqualTo(before);
     }
