@@ -17,4 +17,7 @@ public interface UserService {
 
     /** S4: el Administrador quita la espera por intentos fallidos antes de los 15 min. */
     void unlock(Long id);
+
+    /** Pedido del area (3-dic): elimina un usuario sin actividad; con actividad, se desactiva en su lugar. */
+    void delete(Long id, Long currentUserId);
 }

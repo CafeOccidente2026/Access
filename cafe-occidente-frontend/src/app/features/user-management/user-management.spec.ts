@@ -56,7 +56,7 @@ describe('UserManagementComponent', () => {
     userService.create.mockReturnValue(pendingUser);
     const fixture = TestBed.createComponent(UserManagementComponent);
     const component = fixture.componentInstance;
-    Object.assign(component, { username: 'fiel1', idNumber: '9961699481', password: 'clave1234', roleId: 1, agencyId: 1 });
+    Object.assign(component, { username: 'fiel1', idNumber: '9961699481', password: 'clave12345', roleId: 1, agencyId: 1 });
 
     component.createUser();
     component.createUser();
@@ -97,7 +97,7 @@ describe('UserManagementComponent', () => {
     const userService = TestBed.inject(UserService) as unknown as { create: ReturnType<typeof vi.fn> };
     userService.create.mockReturnValue(of({}));
     const component = TestBed.createComponent(UserManagementComponent).componentInstance;
-    Object.assign(component, { username: 'fiel1', password: 'clave1234', roleId: 1, agencyId: 1 });
+    Object.assign(component, { username: 'fiel1', password: 'clave12345', roleId: 1, agencyId: 1 });
 
     component.createUser();
     expect(userService.create).not.toHaveBeenCalled();
@@ -105,7 +105,7 @@ describe('UserManagementComponent', () => {
 
     component.idNumber = '9961699481';
     component.createUser();
-    expect(userService.create).toHaveBeenCalledWith({ username: 'fiel1', idNumber: '9961699481', password: 'clave1234', roleId: 1, agencyId: 1 });
+    expect(userService.create).toHaveBeenCalledWith({ username: 'fiel1', idNumber: '9961699481', password: 'clave12345', roleId: 1, agencyId: 1 });
   });
 
   it('C4: editing sends agency, role, active and only a new password; the list shows the saved user', () => {
@@ -121,7 +121,8 @@ describe('UserManagementComponent', () => {
     component.editIdNumber = '55';
     component.saveEdit();
 
-    expect(update).toHaveBeenCalledWith(7, { roleId: 1, agencyId: 1, active: false, password: null, idNumber: '55' });
+    expect(update).toHaveBeenCalledWith(7, { username: 'ana', idNumber: '55', firstName: null, secondName: null,
+      lastName: null, secondLastName: null, roleId: 1, agencyId: 1, active: false, password: null });
     expect(component.users()[0].active).toBe(false);
     expect(component.editing()).toBeNull();
     expect(component.editNotice()).toBe(content.userSavedMessage);
@@ -170,14 +171,14 @@ describe('UserManagementComponent', () => {
     const userService = TestBed.inject(UserService) as unknown as { create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
     userService.update = vi.fn();
     const component = TestBed.createComponent(UserManagementComponent).componentInstance;
-    // Minimo 8 (13-nov): 7 caracteres con letras y numeros ya no alcanza.
-    Object.assign(component, { username: 'fiel1', idNumber: '55', password: 'abc1234', roleId: 1, agencyId: 1 });
+    // Minimo 10 (pedido del 3-dic): 9 caracteres con letras y numeros ya no alcanzan.
+    Object.assign(component, { username: 'fiel1', idNumber: '55', password: 'clave1234', roleId: 1, agencyId: 1 });
     component.createUser();
     expect(userService.create).not.toHaveBeenCalled();
     expect(component.userError()).toBe(content.passwordInvalidMessage);
 
     component.startEdit({ id: 7, username: 'ana', idNumber: '55', active: true, roleId: 1, roleName: 'USUARIO', agencyId: 1, agencyName: 'Buesaco' });
-    component.editPassword = 'nueva12';
+    component.editPassword = 'nueva1234';
     component.saveEdit();
     expect(userService.update).not.toHaveBeenCalled();
     expect(component.editError()).toBe(content.passwordInvalidMessage);
@@ -191,7 +192,7 @@ describe('UserManagementComponent', () => {
     userService.create.mockReturnValue(throwError(() => new HttpErrorResponse({
       status: 400, error: { message: 'Ya existe un usuario con esa cedula' } })));
     const component = TestBed.createComponent(UserManagementComponent).componentInstance;
-    Object.assign(component, { username: 'fiel1', idNumber: '55', password: 'clave1234', roleId: 1, agencyId: 1 });
+    Object.assign(component, { username: 'fiel1', idNumber: '55', password: 'clave12345', roleId: 1, agencyId: 1 });
     component.onEnter('username');
     component.onEnter('desconocido');
     expect(userService.create).not.toHaveBeenCalled();
@@ -261,13 +262,13 @@ describe('UserManagementComponent', () => {
     expect(box.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(el.querySelector('[data-create-user]')).toBeNull();
     expect(scroll).toHaveBeenCalled();
-    expect(document.activeElement?.hasAttribute('data-edit-role')).toBe(true);
+    // Pedido del 3-dic: todo se edita, asi que el primer campo es siempre Usuario.
+    expect(document.activeElement?.getAttribute('data-edit-key')).toBe('username');
 
-    // Sin cedula, el primer campo es la Cedula.
     fixture.componentInstance.startEdit({ id: 1, username: 'admin', idNumber: null, active: true, roleId: 1, roleName: 'ADMINISTRADOR', agencyId: 1, agencyName: 'Buesaco' });
     fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve));
-    expect(document.activeElement?.hasAttribute('data-edit-first')).toBe(true);
+    expect(document.activeElement?.getAttribute('data-edit-key')).toBe('username');
 
     fixture.componentInstance.cancelEdit();
     fixture.detectChanges();
@@ -292,5 +293,119 @@ describe('UserManagementComponent', () => {
     const component = TestBed.createComponent(UserManagementComponent).componentInstance;
     component.createAgency();
     expect(createAgency).not.toHaveBeenCalled();
+  });
+
+  const ana = { id: 7, username: 'ana', idNumber: '55', active: true, roleId: 1, roleName: 'USUARIO', agencyId: 1,
+    agencyName: 'Buesaco', firstName: 'ANA', secondName: null, lastName: 'PEREZ', secondLastName: 'GOMEZ' };
+
+  it('pedido del 3-dic: editing changes every field, the names included, and sends them all', async () => {
+    const update = vi.fn(() => of({ ...ana, username: 'ana.maria', firstName: 'ANA MARIA' }));
+    (TestBed.inject(UserService) as unknown as { update: typeof update }).update = update;
+    const fixture = TestBed.createComponent(UserManagementComponent);
+    const component = fixture.componentInstance;
+    component.users.set([ana]);
+    component.startEdit(ana);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const box = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="edit-user"]')!;
+    const value = (key: string) => (box.querySelector(`[data-edit-key="${key}"]`) as HTMLInputElement).value;
+    expect(value('username')).toBe('ana');
+    expect(value('idNumber')).toBe('55');
+    expect(value('firstName')).toBe('ANA');
+    expect(value('secondLastName')).toBe('GOMEZ');
+
+    Object.assign(component, { editUsername: ' ana.maria ', editIdNumber: '56', editFirstName: 'ana maria', editSecondName: '' });
+    component.saveEdit();
+    expect(update).toHaveBeenCalledWith(7, { username: 'ana.maria', idNumber: '56', firstName: 'ana maria', secondName: null,
+      lastName: 'PEREZ', secondLastName: 'GOMEZ', roleId: 1, agencyId: 1, active: true, password: null });
+    expect(component.users()[0].username).toBe('ana.maria');
+  });
+
+  it('pedido del 3-dic: an empty Usuario is not sent', () => {
+    const update = vi.fn();
+    (TestBed.inject(UserService) as unknown as { update: typeof update }).update = update;
+    const component = TestBed.createComponent(UserManagementComponent).componentInstance;
+    component.startEdit(ana);
+    component.editUsername = '  ';
+    component.saveEdit();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('pedido del 3-dic: the edit box warns that editing is to correct data, not to hand the user to someone else', () => {
+    const fixture = TestBed.createComponent(UserManagementComponent);
+    fixture.componentInstance.startEdit(ana);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="edit-warning"]')?.textContent?.trim())
+      .toBe('Si el usuario lo va a usar otra persona, desactívelo y cree uno nuevo; editar es para corregir datos.');
+  });
+
+  it('pedido del 3-dic: the eye shows and hides the password, when creating and when editing', () => {
+    const fixture = TestBed.createComponent(UserManagementComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const createInput = () => el.querySelector('[data-field-key="password"]') as HTMLInputElement;
+    expect(createInput().type).toBe('password');
+    (el.querySelector('[data-testid="create-password"] app-password-toggle button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(createInput().type).toBe('text');
+    expect(createInput().closest('[data-keep-case]')).not.toBeNull(); // visible, no la pasa a mayusculas
+
+    fixture.componentInstance.startEdit(ana);
+    fixture.detectChanges();
+    const editInput = () => el.querySelector('[data-edit-key="password"]') as HTMLInputElement;
+    expect(editInput().type).toBe('password');
+    const eye = el.querySelector('[data-testid="edit-user"] app-password-toggle button') as HTMLButtonElement;
+    expect(eye.getAttribute('aria-label')).toBe(content.showPasswordLabel);
+    eye.click();
+    fixture.detectChanges();
+    expect(editInput().type).toBe('text');
+    expect(editInput().closest('[data-keep-case]')).not.toBeNull();
+    expect(eye.getAttribute('aria-label')).toBe(content.hidePasswordLabel);
+  });
+
+  it('pedido del 3-dic: Eliminar asks first; Cancelar does nothing; confirming deletes once and takes it off the list', () => {
+    const pending = new Subject<void>();
+    const remove = vi.fn(() => pending);
+    (TestBed.inject(UserService) as unknown as { delete: typeof remove }).delete = remove;
+    const fixture = TestBed.createComponent(UserManagementComponent);
+    const component = fixture.componentInstance;
+    component.users.set([ana]);
+    component.startEdit(ana);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    (Array.from(el.querySelectorAll('button')) as HTMLButtonElement[]).find((b) => b.textContent?.trim() === content.deleteButton)!.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain(content.deleteConfirm.replace('{username}', 'ana'));
+    (Array.from(el.querySelectorAll('app-confirm-dialog button')) as HTMLButtonElement[])
+      .find((b) => b.textContent?.trim() === content.deleteCancel)!.click();
+    fixture.detectChanges();
+    expect(remove).not.toHaveBeenCalled();
+    expect(component.confirmingDelete()).toBe(false);
+
+    component.askDelete();
+    component.confirmDelete();
+    component.confirmDelete();
+    expect(remove).toHaveBeenCalledExactlyOnceWith(7);
+    pending.next();
+    pending.complete();
+    expect(component.users()).toEqual([]);
+    expect(component.editing()).toBeNull();
+    expect(component.editNotice()).toBe(content.userDeletedMessage);
+  });
+
+  it('pedido del 3-dic: a user with records is not deleted and the server message is shown', () => {
+    const remove = vi.fn(() => throwError(() => new HttpErrorResponse({
+      status: 400, error: { message: 'Este usuario tiene registros; desactívelo en lugar de eliminarlo' } })));
+    (TestBed.inject(UserService) as unknown as { delete: typeof remove }).delete = remove;
+    const component = TestBed.createComponent(UserManagementComponent).componentInstance;
+    component.users.set([ana]);
+    component.confirmDelete(); // sin usuario en edicion no hace nada
+    expect(remove).not.toHaveBeenCalled();
+    component.startEdit(ana);
+    component.askDelete();
+    component.confirmDelete();
+    expect(component.editError()).toBe('Este usuario tiene registros; desactívelo en lugar de eliminarlo');
+    expect(component.users()).toEqual([ana]);
+    expect(component.editing()).not.toBeNull();
   });
 });

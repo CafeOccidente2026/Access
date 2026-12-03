@@ -10,6 +10,11 @@ export interface User {
   readonly roleName: string;
   readonly agencyId: number;
   readonly agencyName: string;
+  /** Nombres del tercero de su cedula (RN-07.5); null si no tiene. */
+  readonly firstName?: string | null;
+  readonly secondName?: string | null;
+  readonly lastName?: string | null;
+  readonly secondLastName?: string | null;
 }
 
 export interface LoginRequest {
@@ -38,11 +43,19 @@ export interface CreateUserRequest {
   readonly agencyId: number;
 }
 
-/** Edicion por el Administrador: password e idNumber vacios o null no cambian nada. */
+/**
+ * Edicion por el Administrador (pedido del 3-dic): todos los datos. password vacio no cambia la clave; idNumber vacio
+ * deja la cedula que tiene; firstName null no toca los nombres del tercero.
+ */
 export interface UpdateUserRequest {
+  readonly username: string;
+  readonly idNumber: string | null;
+  readonly firstName: string | null;
+  readonly secondName: string | null;
+  readonly lastName: string | null;
+  readonly secondLastName: string | null;
   readonly roleId: number;
   readonly agencyId: number;
   readonly active: boolean;
   readonly password: string | null;
-  readonly idNumber: string | null;
 }

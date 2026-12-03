@@ -26,4 +26,9 @@ export class UserService {
   unlock(id: number): Observable<void> {
     return this.http.post<void>(`${API_BASE_URL}/users/${id}/unlock`, null);
   }
+
+  /** Solo un usuario sin actividad; con registros el servidor responde que se desactive. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_BASE_URL}/users/${id}`);
+  }
 }
