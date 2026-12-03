@@ -1,5 +1,6 @@
 package com.cafeoccidente.backend.purchases.husk.service;
 
+import com.cafeoccidente.backend.purchases.shared.dto.PurchaseSeller;
 import com.cafeoccidente.backend.purchases.husk.dto.AnnouncementInfoResponse;
 import com.cafeoccidente.backend.purchases.husk.dto.HuskPurchaseRequest;
 import com.cafeoccidente.backend.purchases.husk.dto.HuskPurchaseResponse;
@@ -17,6 +18,12 @@ public interface HuskPurchaseService {
     HuskPurchaseResponse findById(Long id);
 
     HuskPurchaseCalculation preview(HuskPurchaseRequest request);
+
+    /**
+     * Simulador de compra (3-dic): el mismo calculo de la vista previa, con el anuncio vigente y el vendedor ya resuelto
+     * (solo lectura). No guarda nada; solo compra normal.
+     */
+    HuskPurchaseCalculation simulate(HuskPurchaseRequest request, PurchaseSeller seller);
 
     /** Factura: siguiente consecutivo propio de PASILLA. */
     NextInvoiceNumberResponse nextInvoiceNumber();

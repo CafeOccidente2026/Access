@@ -223,6 +223,12 @@ public class HuskPurchaseServiceImpl implements HuskPurchaseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public HuskPurchaseCalculation simulate(HuskPurchaseRequest request, PurchaseSeller seller) {
+        return runCalculation(request, purchaseContextService.forSimulation(request.fundId(), SPECIAL_TYPE, seller));
+    }
+
+    @Override
     public HuskPurchaseCalculation preview(HuskPurchaseRequest request) {
         return runCalculation(request, purchaseContextService.forPreview(
                 request.fundId(), SPECIAL_TYPE, started(request.fundId(), request.startedAnnouncementNumber()),
