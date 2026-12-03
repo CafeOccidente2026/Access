@@ -108,6 +108,65 @@ describe('PurchaseSimulatorComponent', () => {
     backend.verify();
   });
 
+  it('dry coffee sends the chosen fund, special and id number; an empty field goes as 0 and empty sacks as null', () => {
+    const { el, detect } = render();
+    set(el, '[data-testid="special"]', 'ESTANDAR');
+    set(el, '[data-testid="id-number"]', ' 1335632 ');
+    detect();
+    const inputs = Array.from(el.querySelectorAll('[data-testid="simulation-field"] input')) as HTMLInputElement[];
+    inputs[1].value = '300,5';
+    inputs[1].dispatchEvent(new Event('input'));
+    detect();
+    (el.querySelector('[data-testid="simulate"] button') as HTMLButtonElement).click();
+    const request = backend.expectOne(`${API_BASE_URL}/purchases/simulation`);
+    expect(request.request.body.kind).toBe('DRY');
+    expect(request.request.body.idNumber).toBe('1335632');
+    expect(request.request.body.sellerKind).toBeNull();
+    expect(request.request.body.dryCoffee).toMatchObject({ fundId: 1, specialType: 'ESTANDAR', idNumber: '1335632',
+      grossKg: 300.5, bagsCount: null, tareKg: 0 });
+    expect(request.request.body.husk).toBeNull();
+    request.flush({ kind: 'DRY', sellerName: 'LUIS PACHAJOA', husk: null, greenCoffee: null,
+      dryCoffee: { netKg: 298, unitPrice: 20138, netToPay: 5953115 } });
+    detect();
+    expect(el.textContent).toContain('LUIS PACHAJOA');
+    expect(el.querySelector('[data-testid="result-netKg"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="result-almondPercentage"]')).toBeNull();
+  });
+
+  it('shows the reason the server gives when it cannot simulate, and clears the previous result', () => {
+    const { el, detect } = render();
+    set(el, '[data-testid="seller-kind"]', 'NO_ASOCIADO');
+    (el.querySelector('[data-testid="simulate"] button') as HTMLButtonElement).click();
+    backend.expectOne(`${API_BASE_URL}/purchases/simulation`).flush(
+      { message: 'No hay un anuncio de precio vigente para esa agencia/fondo/especial' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    detect();
+    expect(el.textContent).toContain('No hay un anuncio de precio vigente');
+    expect(el.querySelector('[data-testid^="result-"]')).toBeNull();
+  });
+
+  it('without a message from the server it shows the generic error', () => {
+    const { el, detect } = render();
+    (el.querySelector('[data-testid="simulate"] button') as HTMLButtonElement).click();
+    backend.expectOne(`${API_BASE_URL}/purchases/simulation`).flush(null, { status: 500, statusText: 'Error' });
+    detect();
+    expect(el.textContent).toContain('No se pudo simular');
+  });
+
+  it('changing the kind or a value clears the previous result', () => {
+    const { el, detect, component } = render();
+    component.result.set({ kind: 'DRY', sellerName: '', husk: null, greenCoffee: null, dryCoffee: { netToPay: 1 } });
+    detect();
+    expect(el.querySelector('[data-testid="result-netToPay"]')).not.toBeNull();
+    component.setValue('grossKg', '10');
+    expect(component.result()).toBeNull();
+    component.result.set({ kind: 'DRY', sellerName: '', husk: null, greenCoffee: null, dryCoffee: { netToPay: 1 } });
+    component.setKind('GREEN');
+    expect(component.result()).toBeNull();
+    expect(component.values()).toEqual({});
+  });
+
   it('the route is only for the User and the Administrator', () => {
     const route = routes.flatMap((r) => r.children ?? []).find((r) => r.path === 'simulador');
     expect(route?.data?.['roles']).toEqual(['ADMINISTRADOR', 'USUARIO']);
