@@ -44,4 +44,13 @@ describe('askCellphoneOr (prueba del 10-nov, fallas 2 y 3)', () => {
     expect(next).toHaveBeenCalledOnce();
     expect(f.errorMessage()).toBeNull();
   });
+
+  it('en el simulador no pide el celular aunque el vendedor no lo tenga', () => {
+    const next = vi.fn();
+    const f = { ...form(''), simulation: {} };
+    askCellphoneOr(host, f, next);
+
+    expect(next).toHaveBeenCalledOnce();
+    expect(f.errorMessage()).toBeNull();
+  });
 });

@@ -28,8 +28,6 @@ import { WeightMessages } from '../weight-check';
 import { serverError } from '../../../shared/utils/server-error';
 import { reserveInvoice } from '../invoice-reservation';
 import { localToday } from '../../../shared/utils/local-date';
-import { PurchaseSimulatorService } from '../../purchase-simulator/purchase-simulator.service';
-import { PURCHASE_SIMULATION, followSellerKind, requiredKeys, simulate } from '../simulation-mode';
 
 /** Valores digitados, indexados por la `key` del campo en purchase-form-husk.json. */
 type FormModel = Record<string, string>;
@@ -94,9 +92,6 @@ export class HuskFormComponent extends UnsavedCloseForm {
   private readonly growerService = inject(GrowerService);
   private readonly authService = inject(AuthService);
   private readonly elementRef = inject(ElementRef);
-  /** Simulador de compra: sin consecutivo, sin guardar ni imprimir; null en la compra real. */
-  private readonly simulation = inject(PURCHASE_SIMULATION);
-  private readonly simulator = inject(PurchaseSimulatorService);
 
   private readonly base = toSignal(this.content.loadJson<HuskContent>('purchase-form-husk'));
   readonly messages = computed<HuskMessages | undefined>(() => this.base()?.messages);
@@ -132,7 +127,6 @@ export class HuskFormComponent extends UnsavedCloseForm {
     this.prefillAgency();
     this.reserveInvoiceNumber();
     this.loadAnnouncementInfo();
-    followSellerKind(this.simulation, () => this.model, () => this.recalculate());
     // Foco en el primer campo apenas carga el contenido - ver mismo fix en dry-coffee-form.ts.
     effect(() => {
       if (this.base()) {
@@ -158,11 +152,7 @@ export class HuskFormComponent extends UnsavedCloseForm {
       return;
     }
     const value = (this.model[key] ?? '').trim();
-    if (value === '' && this.simulation && key === 'idPart1') {
-      this.skipSeller();
-      return;
-    }
-    if (value === '' && requiredKeys(this.simulation, REQUIRED).includes(key)) {
+    if (value === '' && REQUIRED.includes(key)) {
       return;
     }
     if (value === '' && ZERO_IF_EMPTY.includes(key)) {
@@ -201,9 +191,6 @@ export class HuskFormComponent extends UnsavedCloseForm {
 
   /** "Para asignar # factura pasilla": siguiente factura propia de PASILLA. */
   private reserveInvoiceNumber(): void {
-    if (this.simulation) {
-      return;
-    }
     reserveInvoice(this, this.service.nextInvoiceNumber(), () => this.tick.update((n) => n + 1));
   }
 
@@ -226,10 +213,6 @@ export class HuskFormComponent extends UnsavedCloseForm {
   /** Cedula_LostFocus: busca el caficultor; bloquea el formulario si esta fallecido. */
   private lookupGrower(): void {
     lookupSeller(this, this.growerService, this.locked, () => this.tick.update((n) => n + 1), () => {
-      if (this.simulation) {
-        this.advanceFocus('idPart1');
-        return;
-      }
       askCellphoneOr(this.elementRef.nativeElement, this, () => this.advanceFocus('idPart1'));
     });
   }
@@ -240,10 +223,7 @@ export class HuskFormComponent extends UnsavedCloseForm {
     if (!request) {
       return;
     }
-    const calculation$ = this.simulation
-      ? simulate(this.simulator, this.simulation, 'HUSK', this.model['idPart1'], request)
-      : this.service.preview(request);
-    calculation$.subscribe({
+    this.service.preview(request).subscribe({
       next: (c) => {
         this.calc.set(c);
         this.tick.update((n) => n + 1);
@@ -259,7 +239,7 @@ export class HuskFormComponent extends UnsavedCloseForm {
   private buildRequest(): HuskPurchaseRequest | null {
     const info = this.announcementInfo();
     const invoiceNumber = this.invoiceReservation()?.invoiceNumber;
-    if ((!invoiceNumber && !this.simulation) || !info || !hasRequired(this.model, requiredKeys(this.simulation, REQUIRED))) {
+    if (!invoiceNumber || !info || !hasRequired(this.model, REQUIRED)) {
       return null;
     }
     return {
@@ -329,21 +309,13 @@ export class HuskFormComponent extends UnsavedCloseForm {
     this.focusField(FOCUS_ORDER[0]);
   }
 
-  /** Simulación sin cédula: Cédula queda en blanco y se sigue con el primer dato de la compra. */
-  private skipSeller(): void {
-    this.locked.add('idPart1');
-    this.tick.update((n) => n + 1);
-    this.advanceFocus('idPart1');
-  }
-
   protected override hasUnsavedInput(): boolean {
-    return !this.simulation && EDITABLE.some((k) => (this.model[k] ?? '').trim() !== '');
+    return EDITABLE.some((k) => (this.model[k] ?? '').trim() !== '');
   }
 
 
   private canPrint(): boolean {
     return (
-      !this.simulation &&
       !!this.payment() &&
       !!this.announcementInfo() &&
       !!this.invoiceReservation() &&

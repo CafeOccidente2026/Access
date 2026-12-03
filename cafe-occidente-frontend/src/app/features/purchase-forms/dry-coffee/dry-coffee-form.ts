@@ -33,8 +33,6 @@ import { serverError } from '../../../shared/utils/server-error';
 import { reserveInvoice } from '../invoice-reservation';
 import { FEDERATION_KEYS, loadFederation } from '../federation';
 import { localToday } from '../../../shared/utils/local-date';
-import { PurchaseSimulatorService } from '../../purchase-simulator/purchase-simulator.service';
-import { PURCHASE_SIMULATION, followSellerKind, requiredKeys, simulate } from '../simulation-mode';
 
 /** Valores digitados, indexados por la `key` del campo en purchase-form-dry.json. */
 type FormModel = Record<string, string>;
@@ -107,9 +105,6 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
   private readonly growerService = inject(GrowerService);
   private readonly authService = inject(AuthService);
   private readonly elementRef = inject(ElementRef);
-  /** Simulador de compra: sin consecutivo, sin guardar ni imprimir; null en la compra real. */
-  private readonly simulation = inject(PURCHASE_SIMULATION);
-  private readonly simulator = inject(PurchaseSimulatorService);
 
   private readonly base = toSignal(this.content.loadJson<DryCoffeeContent>('purchase-form-dry'));
   readonly messages = computed<DryCoffeeMessages | undefined>(() => this.base()?.messages);
@@ -160,7 +155,6 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
       list.forEach((f) => this.fundIdByName.set(f.code, f.id));
       this.tick.update((n) => n + 1);
     });
-    followSellerKind(this.simulation, () => this.model, () => this.recalculate());
     // Foco en el primer campo (Fondo) apenas carga el contenido: sin esto, el desplegable de Fondo
     // no aparecia hasta que el cajero hacia clic a mano - con el foco ya puesto, se puede elegir
     // directo con el mouse o escribiendo + Enter, y de ahi sigue el mismo avance automatico de
@@ -190,11 +184,7 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
       return;
     }
     const value = (this.model[key] ?? '').trim();
-    if (value === '' && this.simulation && key === 'idPart1') {
-      this.skipSeller();
-      return;
-    }
-    if (value === '' && requiredKeys(this.simulation, REQUIRED).includes(key)) {
+    if (value === '' && REQUIRED.includes(key)) {
       return;
     }
     if (value === '' && ZERO_IF_EMPTY.includes(key)) {
@@ -249,9 +239,6 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
 
   /** Paso 3: siguiente factura del rango DIAN autorizado, alone al confirmar Fondo. */
   private reserveInvoiceNumber(): void {
-    if (this.simulation) {
-      return;
-    }
     reserveInvoice(this, this.service.nextInvoiceNumber(), () => this.tick.update((n) => n + 1));
   }
 
@@ -259,10 +246,6 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
   private lookupGrower(): void {
     lookupSeller(this, this.growerService, this.locked, () => this.tick.update((n) => n + 1), () => {
       this.lookupProgram();
-      if (this.simulation) {
-        this.advanceFocus('idPart1');
-        return;
-      }
       askCellphoneOr(this.elementRef.nativeElement, this, () => this.advanceFocus('idPart1'));
     });
   }
@@ -342,10 +325,7 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
     if (!request) {
       return;
     }
-    const calculation$ = this.simulation
-      ? simulate(this.simulator, this.simulation, 'DRY', this.model['idPart1'], request)
-      : this.service.preview(request);
-    calculation$.subscribe({
+    this.service.preview(request).subscribe({
       next: (c) => {
         this.calc.set(c);
         this.tick.update((n) => n + 1);
@@ -384,7 +364,7 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
     // Kilos Netos/Vr. Kilo nunca queden obsoletos, ver runSideEffects) - pero a mitad de captura,
     // sin Peso Pasilla todavia, el backend rechaza el calculo (no hay almendra sana con que dividir)
     // y eso disparaba "No se pudo registrar la compra" en pleno llenado normal.
-    if (!fundId || (!invoiceNumber && !this.simulation) || !hasRequired(this.model, requiredKeys(this.simulation, REQUIRED))) {
+    if (!fundId || !invoiceNumber || !hasRequired(this.model, REQUIRED)) {
       return null;
     }
     return {
@@ -476,21 +456,13 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
     this.focusField(FOCUS_ORDER[0]);
   }
 
-  /** Simulación sin cédula: Cédula queda en blanco y se sigue con el primer dato de la compra. */
-  private skipSeller(): void {
-    this.locked.add('idPart1');
-    this.tick.update((n) => n + 1);
-    this.advanceFocus('idPart1');
-  }
-
   protected override hasUnsavedInput(): boolean {
-    return !this.simulation && EDITABLE.some((k) => (this.model[k] ?? '').trim() !== '');
+    return EDITABLE.some((k) => (this.model[k] ?? '').trim() !== '');
   }
 
 
   private canPrint(): boolean {
     return (
-      !this.simulation &&
       !!this.payment() &&
       !!this.specialInfo() &&
       !!this.invoiceReservation() &&
