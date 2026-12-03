@@ -38,7 +38,9 @@
     "RETIRAR": "Retirar",
     "DESMARCAR": "Desmarcar",
     "RESTAURAR": "Restaurar",
-    "CORREGIR": "Corregir"
+    "CORREGIR": "Corregir",
+    "ANULAR": "Anular",
+    "ELIMINAR": "Eliminar"
   },
   "fields": {
     "number": "Número",
@@ -104,6 +106,10 @@
     "greenHealthyUnitPrice": "Pr Alm Sana Café Verde",
     "greenDefectiveUnitPrice": "Pr_AlmDefec Café Verde",
     "address": "Dirección",
-    "phone": "Celular"
+    "phone": "Celular",
+    "firstName": "Primer nombre",
+    "secondName": "Segundo nombre",
+    "lastName": "Primer apellido",
+    "secondLastName": "Segundo apellido"
   }
 }
