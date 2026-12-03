@@ -13,6 +13,7 @@ import com.cafeoccidente.backend.history.service.Snapshots;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementRequest;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementResponse;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypeRequest;
+import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypesRequest;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypeResponse;
 import com.cafeoccidente.backend.purchases.future.dto.HuskAnnouncementRequest;
 import com.cafeoccidente.backend.purchases.future.entity.AgencyAnnouncementNumber;
@@ -28,6 +29,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -117,15 +119,12 @@ public class AnnouncementServiceImpl implements AnnouncementService {
     @Override
     @Transactional
     public List<AnnouncementResponse> publishAll(AnnouncementRequest request) {
-        Fund fund = fund(request.fundId());
-        return specialTypes(fund).stream().map(specialType -> {
-            Optional<Announcement> current = announcementRepository
-                    .findFirstByFundIdAndSpecialTypeOrderByIdDesc(fund.getId(), specialType);
-            Announcement master = master(fund, specialType, request.basePriceLoad(),
+        Fund fund = lockedFund(request.fundId());
+        return specialTypes(fund).stream().flatMap(specialType -> {
+            Optional<Announcement> current = current(fund, specialType);
+            return publishIfChanged(fund, specialType, current, request.basePriceLoad(),
                     current.map(Announcement::getSpecialSurcharge).orElse(BigDecimal.ZERO),
-                    current.map(Announcement::getDefectiveUnitPrice).orElse(BigDecimal.ZERO));
-            master.setQualityIncrement(current.map(Announcement::getQualityIncrement).orElse(null));
-            return publish(master, fund);
+                    current.map(Announcement::getDefectiveUnitPrice).orElse(BigDecimal.ZERO)).stream();
         }).toList();
     }
 
@@ -147,22 +146,60 @@ public class AnnouncementServiceImpl implements AnnouncementService {
      */
     @Override
     @Transactional
-    public AnnouncementResponse publishType(AnnouncementTypeRequest request) {
-        Fund fund = fund(request.fundId());
+    public List<AnnouncementResponse> publishType(AnnouncementTypeRequest request) {
+        return publishType(lockedFund(request.fundId()), request).stream().toList();
+    }
+
+    /** 3-dic: Guardar todos; cada fondo se bloquea una vez y solo se publican los tipos que cambiaron. */
+    @Override
+    @Transactional
+    public List<AnnouncementResponse> publishTypes(AnnouncementTypesRequest request) {
+        Map<Long, Fund> funds = new HashMap<>();
+        return request.types().stream()
+                .flatMap(type -> publishType(funds.computeIfAbsent(type.fundId(), this::lockedFund), type).stream())
+                .toList();
+    }
+
+    private Optional<AnnouncementResponse> publishType(Fund fund, AnnouncementTypeRequest request) {
         if (!specialTypes(fund).contains(request.specialType())) {
             throw new BusinessRuleException("El tipo de cafe " + request.specialType() + " no se publica en el fondo "
                     + fund.getCode() + " desde este formulario");
         }
-        Optional<Announcement> current = announcementRepository
-                .findFirstByFundIdAndSpecialTypeOrderByIdDesc(fund.getId(), request.specialType());
+        Optional<Announcement> current = current(fund, request.specialType());
         BigDecimal basePriceLoad = request.basePriceLoad() != null
                 ? request.basePriceLoad()
                 : current.map(Announcement::getBasePriceLoad).orElseThrow(() -> new BusinessRuleException(
                         "El tipo de cafe " + request.specialType() + " no tiene anuncio: digite el Pr Base Carg Perg Seco"));
-        Announcement master = master(fund, request.specialType(), basePriceLoad, request.specialSurcharge(),
+        return publishIfChanged(fund, request.specialType(), current, basePriceLoad, request.specialSurcharge(),
                 request.defectiveUnitPrice());
+    }
+
+    private Optional<Announcement> current(Fund fund, String specialType) {
+        return announcementRepository.findFirstByFundIdAndSpecialTypeOrderByIdDesc(fund.getId(), specialType);
+    }
+
+    /**
+     * 3-dic: un anuncio nuevo solo si algo cambio frente al vigente; asi Guardar sin cambios, un doble clic o un
+     * envio repetido no publican de nuevo ni gastan consecutivos de anuncio.
+     */
+    private Optional<AnnouncementResponse> publishIfChanged(Fund fund, String specialType, Optional<Announcement> current,
+            BigDecimal basePriceLoad, BigDecimal specialSurcharge, BigDecimal defectiveUnitPrice) {
+        if (current.filter(a -> same(a.getBasePriceLoad(), basePriceLoad) && same(a.getSpecialSurcharge(), specialSurcharge)
+                && same(a.getDefectiveUnitPrice(), defectiveUnitPrice)).isPresent()) {
+            return Optional.empty();
+        }
+        Announcement master = master(fund, specialType, basePriceLoad, specialSurcharge, defectiveUnitPrice);
         master.setQualityIncrement(current.map(Announcement::getQualityIncrement).orElse(null));
-        return publish(master, fund);
+        return Optional.of(publish(master, fund));
+    }
+
+    private static boolean same(BigDecimal current, BigDecimal requested) {
+        return current == null ? requested == null : requested != null && current.compareTo(requested) == 0;
+    }
+
+    /** El fondo bloqueado hasta el fin de la transaccion: dos publicaciones del mismo fondo no se cruzan. */
+    private Fund lockedFund(Long fundId) {
+        return fundRepository.findForUpdate(fundId).orElseThrow(() -> new ResourceNotFoundException("Fondo no encontrado"));
     }
 
     private Fund fund(Long fundId) {
@@ -200,9 +237,14 @@ public class AnnouncementServiceImpl implements AnnouncementService {
      */
     @Override
     @Transactional
-    public AnnouncementResponse createHusk(HuskAnnouncementRequest request) {
-        Fund fund = fundRepository.findByCode(HUSK_FUND_CODE)
-                .orElseThrow(() -> new ResourceNotFoundException("Fondo RP no encontrado"));
+    public List<AnnouncementResponse> createHusk(HuskAnnouncementRequest request) {
+        Fund fund = lockedFund(fundRepository.findByCode(HUSK_FUND_CODE)
+                .orElseThrow(() -> new ResourceNotFoundException("Fondo RP no encontrado")).getId());
+        // 3-dic: con el mismo precio y Pr Punto del vigente no se publica otro.
+        if (current(fund, HUSK_SPECIAL_TYPE).filter(a -> same(a.getBasePriceLoad(), request.basePriceLoad())
+                && same(a.getPointPrice(), request.pointPrice())).isPresent()) {
+            return List.of();
+        }
 
         Announcement master = new Announcement();
         master.setAnnouncementDate(LocalDate.now(clock));
@@ -212,7 +254,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
         master.setFund(fund);
         master.setSpecialType(HUSK_SPECIAL_TYPE);
         master.setActive(true);
-        return publish(master, fund);
+        return List.of(publish(master, fund));
     }
 
     private static Map<String, String> published(Announcement master, Fund fund) {

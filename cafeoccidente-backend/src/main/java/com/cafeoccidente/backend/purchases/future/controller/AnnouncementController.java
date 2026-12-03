@@ -5,6 +5,7 @@ import com.cafeoccidente.backend.common.security.Roles;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementRequest;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementResponse;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypeRequest;
+import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypesRequest;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypeResponse;
 import com.cafeoccidente.backend.purchases.future.dto.HuskAnnouncementRequest;
 import com.cafeoccidente.backend.purchases.future.service.AnnouncementService;
@@ -58,15 +59,23 @@ public class AnnouncementController {
     @PostMapping("/types")
     @PreAuthorize(Roles.ANNOUNCEMENTS)
     @ResponseStatus(HttpStatus.CREATED)
-    public AnnouncementResponse publishType(@Valid @RequestBody AnnouncementTypeRequest request) {
+    public List<AnnouncementResponse> publishType(@Valid @RequestBody AnnouncementTypeRequest request) {
         return announcementService.publishType(request);
+    }
+
+    /** Listado "Actualizar", Guardar todos (3-dic): solo se publican los tipos que cambiaron. */
+    @PostMapping("/types/batch")
+    @PreAuthorize(Roles.ANNOUNCEMENTS)
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<AnnouncementResponse> publishTypes(@Valid @RequestBody AnnouncementTypesRequest request) {
+        return announcementService.publishTypes(request);
     }
 
     /** "Actualizar Anuncio Pasilla" (RF-09): Fondo RP y Especial PASILLA van fijos. */
     @PostMapping("/husk")
     @PreAuthorize(Roles.ANNOUNCEMENTS)
     @ResponseStatus(HttpStatus.CREATED)
-    public AnnouncementResponse createHusk(@Valid @RequestBody HuskAnnouncementRequest request) {
+    public List<AnnouncementResponse> createHusk(@Valid @RequestBody HuskAnnouncementRequest request) {
         return announcementService.createHusk(request);
     }
 

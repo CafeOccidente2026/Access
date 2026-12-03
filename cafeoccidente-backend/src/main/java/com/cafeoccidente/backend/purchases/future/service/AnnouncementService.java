@@ -3,6 +3,7 @@ package com.cafeoccidente.backend.purchases.future.service;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementRequest;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementResponse;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypeRequest;
+import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypesRequest;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementTypeResponse;
 import com.cafeoccidente.backend.purchases.future.dto.HuskAnnouncementRequest;
 import java.util.List;
@@ -33,11 +34,14 @@ public interface AnnouncementService {
     /** Listado "Actualizar" (RN-08.5): los tipos de cafe del fondo con su anuncio vigente. */
     List<AnnouncementTypeResponse> types(Long fundId);
 
-    /** Listado "Actualizar" (RN-08.6): un anuncio nuevo solo para el tipo elegido. */
-    AnnouncementResponse publishType(AnnouncementTypeRequest request);
+    /** Listado "Actualizar" (RN-08.6): un anuncio nuevo solo para el tipo elegido, si cambio (vacio si no). */
+    List<AnnouncementResponse> publishType(AnnouncementTypeRequest request);
+
+    /** Listado "Actualizar", Guardar todos (3-dic): un anuncio nuevo por cada tipo que cambio, en una transaccion. */
+    List<AnnouncementResponse> publishTypes(AnnouncementTypesRequest request);
 
     /** "Actualizar Anuncio Pasilla": mismo fan-out que create(), Fondo RP y Especial PASILLA fijos. */
-    AnnouncementResponse createHusk(HuskAnnouncementRequest request);
+    List<AnnouncementResponse> createHusk(HuskAnnouncementRequest request);
 
     /** Historial de anuncios de la agencia del admin autenticado, mas reciente primero. */
     List<AnnouncementResponse> history();
