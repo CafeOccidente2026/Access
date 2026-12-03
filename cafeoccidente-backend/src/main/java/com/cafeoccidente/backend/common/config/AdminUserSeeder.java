@@ -54,6 +54,7 @@ public class AdminUserSeeder implements ApplicationRunner {
         admin.setPasswordHash(passwordEncoder.encode(adminPassword));
         admin.setRole(adminRole);
         admin.setAgency(agency);
+        admin.getAllowedAgencies().add(agency);
         admin.setActive(true);
         userRepository.save(admin);
     }
