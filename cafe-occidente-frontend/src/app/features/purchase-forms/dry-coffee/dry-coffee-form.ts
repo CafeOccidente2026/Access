@@ -26,7 +26,8 @@ import { purchaseFieldMap } from '../field-state';
 import { lookupSeller } from '../seller-lookup';
 import { advanceFocus, focusField } from '../form-focus';
 import { askCellphoneOr } from '../seller-cellphone';
-import { PurchaseMessages, UnsavedCloseForm } from '../unsaved-close';
+import { PurchaseMessages } from '../unsaved-close';
+import { SimulatableForm } from '../simulation-mode';
 import { WeightMessages, retryField } from '../weight-check';
 import { clearSample, isOverThreshold } from '../sample-quality';
 import { serverError } from '../../../shared/utils/server-error';
@@ -99,7 +100,7 @@ const num = parseDisplayNumber;
   templateUrl: '../purchase-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DryCoffeeFormComponent extends UnsavedCloseForm {
+export class DryCoffeeFormComponent extends SimulatableForm {
   private readonly content = inject(ContentService);
   private readonly service = inject(DryCoffeePurchaseService);
   private readonly growerService = inject(GrowerService);
@@ -184,7 +185,7 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
       return;
     }
     const value = (this.model[key] ?? '').trim();
-    if (value === '' && REQUIRED.includes(key)) {
+    if (value === '' && this.required(REQUIRED).includes(key)) {
       return;
     }
     if (value === '' && ZERO_IF_EMPTY.includes(key)) {
@@ -192,12 +193,12 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
     }
     // idPart1 se bloquea (locked) recien cuando lookupGrower confirma que la cedula existe - hasta
     // entonces sigue editable para poder corregirla (ver mensaje "no existe" en lookupGrower).
-    if (key !== 'idPart1') {
+    if (this.advances(key, value)) {
       this.locked.add(key);
     }
     this.runSideEffects(key);
     this.tick.update((n) => n + 1);
-    if (key !== 'idPart1') {
+    if (this.advances(key, value)) {
       this.advanceFocus(key);
     }
   }
@@ -239,6 +240,9 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
 
   /** Paso 3: siguiente factura del rango DIAN autorizado, alone al confirmar Fondo. */
   private reserveInvoiceNumber(): void {
+    if (this.simulation) {
+      return;
+    }
     reserveInvoice(this, this.service.nextInvoiceNumber(), () => this.tick.update((n) => n + 1));
   }
 
@@ -320,12 +324,12 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
   }
 
   /** Pasos 12-14: recalcula la cascada completa (Castigo / Descuento Fro / Otros Desctos). */
-  private recalculate(): void {
+  protected override recalculate(): void {
     const request = this.buildRequest();
     if (!request) {
       return;
     }
-    this.service.preview(request).subscribe({
+    this.calculate('DRY', request, () => this.service.preview(request)).subscribe({
       next: (c) => {
         this.calc.set(c);
         this.tick.update((n) => n + 1);
@@ -364,7 +368,7 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
     // Kilos Netos/Vr. Kilo nunca queden obsoletos, ver runSideEffects) - pero a mitad de captura,
     // sin Peso Pasilla todavia, el backend rechaza el calculo (no hay almendra sana con que dividir)
     // y eso disparaba "No se pudo registrar la compra" en pleno llenado normal.
-    if (!fundId || !invoiceNumber || !hasRequired(this.model, REQUIRED)) {
+    if (!fundId || !this.hasInvoice(invoiceNumber) || !hasRequired(this.model, this.required(REQUIRED))) {
       return null;
     }
     return {
@@ -463,6 +467,7 @@ export class DryCoffeeFormComponent extends UnsavedCloseForm {
 
   private canPrint(): boolean {
     return (
+      !this.simulation &&
       !!this.payment() &&
       !!this.specialInfo() &&
       !!this.invoiceReservation() &&
