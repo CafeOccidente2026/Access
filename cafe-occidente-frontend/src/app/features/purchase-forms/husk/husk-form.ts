@@ -23,8 +23,7 @@ import { lookupSeller } from '../seller-lookup';
 import { advanceFocus, focusField } from '../form-focus';
 import { fieldRows, purchaseFieldMap } from '../field-state';
 import { askCellphoneOr } from '../seller-cellphone';
-import { PurchaseMessages } from '../unsaved-close';
-import { SimulatableForm } from '../simulation-mode';
+import { PurchaseMessages, UnsavedCloseForm } from '../unsaved-close';
 import { WeightMessages } from '../weight-check';
 import { serverError } from '../../../shared/utils/server-error';
 import { reserveInvoice } from '../invoice-reservation';
@@ -87,7 +86,7 @@ const num = parseDisplayNumber;
   templateUrl: '../purchase-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HuskFormComponent extends SimulatableForm {
+export class HuskFormComponent extends UnsavedCloseForm {
   private readonly content = inject(ContentService);
   private readonly service = inject(HuskPurchaseService);
   private readonly growerService = inject(GrowerService);
@@ -153,18 +152,18 @@ export class HuskFormComponent extends SimulatableForm {
       return;
     }
     const value = (this.model[key] ?? '').trim();
-    if (value === '' && this.required(REQUIRED).includes(key)) {
+    if (value === '' && REQUIRED.includes(key)) {
       return;
     }
     if (value === '' && ZERO_IF_EMPTY.includes(key)) {
       this.model[key] = '0';
     }
-    if (this.advances(key, value)) {
+    if (key !== 'idPart1') {
       this.locked.add(key);
     }
     this.runSideEffects(key);
     this.tick.update((n) => n + 1);
-    if (this.advances(key, value)) {
+    if (key !== 'idPart1') {
       this.advanceFocus(key);
     }
   }
@@ -192,9 +191,6 @@ export class HuskFormComponent extends SimulatableForm {
 
   /** "Para asignar # factura pasilla": siguiente factura propia de PASILLA. */
   private reserveInvoiceNumber(): void {
-    if (this.simulation) {
-      return;
-    }
     reserveInvoice(this, this.service.nextInvoiceNumber(), () => this.tick.update((n) => n + 1));
   }
 
@@ -222,12 +218,12 @@ export class HuskFormComponent extends SimulatableForm {
   }
 
   /** W_AlmSana_AfterUpdate / Destare_LostFocus / Descuento_Fro_LostFocus / OtrosDescuentos. */
-  protected override recalculate(): void {
+  private recalculate(): void {
     const request = this.buildRequest();
     if (!request) {
       return;
     }
-    this.calculate('HUSK', request, () => this.service.preview(request)).subscribe({
+    this.service.preview(request).subscribe({
       next: (c) => {
         this.calc.set(c);
         this.tick.update((n) => n + 1);
@@ -243,7 +239,7 @@ export class HuskFormComponent extends SimulatableForm {
   private buildRequest(): HuskPurchaseRequest | null {
     const info = this.announcementInfo();
     const invoiceNumber = this.invoiceReservation()?.invoiceNumber;
-    if (!this.hasInvoice(invoiceNumber) || !info || !hasRequired(this.model, this.required(REQUIRED))) {
+    if (!invoiceNumber || !info || !hasRequired(this.model, REQUIRED)) {
       return null;
     }
     return {
@@ -320,7 +316,6 @@ export class HuskFormComponent extends SimulatableForm {
 
   private canPrint(): boolean {
     return (
-      !this.simulation &&
       !!this.payment() &&
       !!this.announcementInfo() &&
       !!this.invoiceReservation() &&

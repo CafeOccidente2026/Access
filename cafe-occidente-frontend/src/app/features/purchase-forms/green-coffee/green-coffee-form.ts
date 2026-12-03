@@ -23,8 +23,7 @@ import { lookupSeller } from '../seller-lookup';
 import { advanceFocus, focusField } from '../form-focus';
 import { fieldRows, purchaseFieldMap } from '../field-state';
 import { askCellphoneOr } from '../seller-cellphone';
-import { PurchaseMessages } from '../unsaved-close';
-import { SimulatableForm } from '../simulation-mode';
+import { PurchaseMessages, UnsavedCloseForm } from '../unsaved-close';
 import { WeightMessages } from '../weight-check';
 import { serverError } from '../../../shared/utils/server-error';
 import { reserveInvoice } from '../invoice-reservation';
@@ -90,7 +89,7 @@ const num = parseDisplayNumber;
   templateUrl: '../purchase-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class GreenCoffeeFormComponent extends SimulatableForm {
+export class GreenCoffeeFormComponent extends UnsavedCloseForm {
   private readonly content = inject(ContentService);
   private readonly service = inject(GreenCoffeePurchaseService);
   private readonly growerService = inject(GrowerService);
@@ -158,18 +157,18 @@ export class GreenCoffeeFormComponent extends SimulatableForm {
       return;
     }
     const value = (this.model[key] ?? '').trim();
-    if (value === '' && this.required(REQUIRED).includes(key)) {
+    if (value === '' && REQUIRED.includes(key)) {
       return;
     }
     if (value === '' && ZERO_IF_EMPTY.includes(key)) {
       this.model[key] = '0';
     }
-    if (this.advances(key, value)) {
+    if (key !== 'idPart1') {
       this.locked.add(key);
     }
     this.runSideEffects(key);
     this.tick.update((n) => n + 1);
-    if (this.advances(key, value)) {
+    if (key !== 'idPart1') {
       this.advanceFocus(key);
     }
   }
@@ -198,9 +197,6 @@ export class GreenCoffeeFormComponent extends SimulatableForm {
 
   /** "Para asignar # factura verdes": siguiente factura propia de VERDES. */
   private reserveInvoiceNumber(): void {
-    if (this.simulation) {
-      return;
-    }
     reserveInvoice(this, this.service.nextInvoiceNumber(), () => this.tick.update((n) => n + 1));
   }
 
@@ -240,12 +236,12 @@ export class GreenCoffeeFormComponent extends SimulatableForm {
   }
 
   /** Destare_LostFocus / Castigo_lostFocus / Descuento_Fro_LostFocus / OtrosDescuentos: recalcula la cascada. */
-  protected override recalculate(): void {
+  private recalculate(): void {
     const request = this.buildRequest();
     if (!request) {
       return;
     }
-    this.calculate('GREEN', request, () => this.service.preview(request)).subscribe({
+    this.service.preview(request).subscribe({
       next: (c) => {
         this.calc.set(c);
         this.tick.update((n) => n + 1);
@@ -261,7 +257,7 @@ export class GreenCoffeeFormComponent extends SimulatableForm {
   private buildRequest(): GreenCoffeePurchaseRequest | null {
     const info = this.announcementInfo();
     const invoiceNumber = this.invoiceReservation()?.invoiceNumber;
-    if (!this.hasInvoice(invoiceNumber) || !info || !hasRequired(this.model, this.required(REQUIRED))) {
+    if (!invoiceNumber || !info || !hasRequired(this.model, REQUIRED)) {
       return null;
     }
     return {
@@ -338,7 +334,6 @@ export class GreenCoffeeFormComponent extends SimulatableForm {
 
   private canPrint(): boolean {
     return (
-      !this.simulation &&
       !!this.payment() &&
       !!this.announcementInfo() &&
       !!this.invoiceReservation() &&

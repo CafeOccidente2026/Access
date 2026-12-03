@@ -1,9 +1,10 @@
 import { DryCoffeePurchaseCalculation } from '../../core/models/dry-coffee-purchase.model';
 import { GreenCoffeePurchaseCalculation } from '../../core/models/green-coffee-purchase.model';
 import { HuskPurchaseCalculation } from '../../core/models/husk-purchase.model';
+import { SellerKind } from '../../shared/utils/purchase-simulation';
 
 export type SimulationKind = 'DRY' | 'HUSK' | 'GREEN';
-export type SellerKind = 'ASOCIADO' | 'NO_ASOCIADO' | 'ASOCIACION';
+export type { SellerKind };
 
 export interface PurchaseSimulatorContent {
   readonly banner: string;

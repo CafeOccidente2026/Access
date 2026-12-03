@@ -5,7 +5,7 @@ import { ContentService } from '../../core/services/content.service';
 import { DryCoffeeFormComponent } from '../purchase-forms/dry-coffee/dry-coffee-form';
 import { GreenCoffeeFormComponent } from '../purchase-forms/green-coffee/green-coffee-form';
 import { HuskFormComponent } from '../purchase-forms/husk/husk-form';
-import { PURCHASE_SIMULATION } from '../purchase-forms/simulation-mode';
+import { PURCHASE_SIMULATION } from '../../shared/utils/purchase-simulation';
 import { PurchaseSimulatorContent, SellerKind, SimulationKind } from './purchase-simulator.model';
 
 /**
