@@ -56,6 +56,22 @@
             <th class="py-1">{{ p.columns.defectiveUnitPrice }}</th>
             <th></th>
           </tr>
+          <!-- 3-dic: lo digitado aquí llena esa columna en todos los tipos; cada fila sigue editable. -->
+          <tr class="border-t border-slate-200 bg-slate-50" data-testid="apply-all">
+            <td class="py-1 pr-2 font-medium text-slate-700">{{ p.applyAllLabel }}</td>
+            <td *ngFor="let column of applyAllColumns" class="py-1 pr-2">
+              <label for="apply-all-{{ column.field }}">
+                <span class="sr-only">{{ p.applyAllLabel }}: {{ p.columns[column.field] }}</span>
+                <input id="apply-all-{{ column.field }}" type="text" inputmode="numeric" [class]="column.width + ' rounded border border-slate-300 px-2 py-1'"
+                  [attr.data-testid]="'apply-all-' + column.field"
+                  (input)="applyAll(column.field, $any($event.target).value, $any($event.target))"
+                  (keydown)="skipThousandsSeparator($event, $any($event.target))" />
+              </label>
+            </td>
+            <td class="py-1" data-testid="save-all">
+              <app-button [label]="p.saveAllButton" variant="access" [disabled]="saving()" (pressed)="saveAll()"></app-button>
+            </td>
+          </tr>
         </thead>
         <tbody>
           <tr *ngFor="let row of list; let i = index" class="border-t border-slate-200">
