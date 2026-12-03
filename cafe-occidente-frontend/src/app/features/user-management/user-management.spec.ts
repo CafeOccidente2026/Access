@@ -1,5 +1,6 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
@@ -105,7 +106,8 @@ describe('UserManagementComponent', () => {
 
     component.idNumber = '9961699481';
     component.createUser();
-    expect(userService.create).toHaveBeenCalledWith({ username: 'fiel1', idNumber: '9961699481', password: 'clave12345', roleId: 1, agencyId: 1 });
+    expect(userService.create).toHaveBeenCalledWith({ username: 'fiel1', idNumber: '9961699481', password: 'clave12345', roleId: 1, agencyId: 1,
+      allowedAgencyIds: [] });
   });
 
   it('C4: editing sends agency, role, active and only a new password; the list shows the saved user', () => {
@@ -122,7 +124,7 @@ describe('UserManagementComponent', () => {
     component.saveEdit();
 
     expect(update).toHaveBeenCalledWith(7, { username: 'ana', idNumber: '55', firstName: null, secondName: null,
-      lastName: null, secondLastName: null, roleId: 1, agencyId: 1, active: false, password: null });
+      lastName: null, secondLastName: null, roleId: 1, agencyId: 1, active: false, password: null, allowedAgencyIds: [] });
     expect(component.users()[0].active).toBe(false);
     expect(component.editing()).toBeNull();
     expect(component.editNotice()).toBe(content.userSavedMessage);
@@ -317,7 +319,7 @@ describe('UserManagementComponent', () => {
     Object.assign(component, { editUsername: ' ana.maria ', editIdNumber: '56', editFirstName: 'ana maria', editSecondName: '' });
     component.saveEdit();
     expect(update).toHaveBeenCalledWith(7, { username: 'ana.maria', idNumber: '56', firstName: 'ana maria', secondName: null,
-      lastName: 'PEREZ', secondLastName: 'GOMEZ', roleId: 1, agencyId: 1, active: true, password: null });
+      lastName: 'PEREZ', secondLastName: 'GOMEZ', roleId: 1, agencyId: 1, active: true, password: null, allowedAgencyIds: [] });
     expect(component.users()[0].username).toBe('ana.maria');
   });
 
@@ -407,5 +409,69 @@ describe('UserManagementComponent', () => {
     expect(component.editError()).toBe('Este usuario tiene registros; desactívelo en lugar de eliminarlo');
     expect(component.users()).toEqual([ana]);
     expect(component.editing()).not.toBeNull();
+  });
+
+  describe('pedido del 3-dic: agencias permitidas', () => {
+    const roles = [{ id: 1, name: 'ADMINISTRADOR' }, { id: 2, name: 'USUARIO' }];
+    const agencies = [{ id: 1, name: 'Buesaco 1' }, { id: 4, name: 'El Tambo' }, { id: 5, name: 'Matituy' }];
+
+    function render() {
+      TestBed.overrideProvider(RoleService, { useValue: { list: () => of(roles) } });
+      TestBed.overrideProvider(AgencyService, { useValue: { list: () => of(agencies), create: createAgency } });
+      const fixture = TestBed.createComponent(UserManagementComponent);
+      fixture.detectChanges();
+      // Los campos se asignan sin evento: la vista OnPush se marca para repintar, como lo haria el ngModel.
+      const refresh = () => { fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck(); fixture.detectChanges(); };
+      return { fixture, refresh, component: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
+    }
+
+    const boxes = (el: HTMLElement, where: string) =>
+      Array.from(el.querySelectorAll(`[data-testid="${where}"] input[type="checkbox"]`)) as HTMLInputElement[];
+
+    it('creating, the Administrator marks the other agencies where the user works; the assigned one is not offered', () => {
+      const create = vi.fn(() => of({}));
+      const { refresh, component, el } = render();
+      (TestBed.inject(UserService) as unknown as { create: typeof create }).create = create;
+      Object.assign(component, { username: 'fiel2', idNumber: '77', password: 'clave12345', roleId: 2, agencyId: 1 });
+      refresh();
+      const options = boxes(el, 'create-allowed');
+      expect(options.map((b) => b.closest('label')?.textContent?.trim())).toEqual(['El Tambo', 'Matituy']);
+      options[0].click();
+      component.createUser();
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ agencyId: 1, allowedAgencyIds: [4] }));
+    });
+
+    it('editing, the allowed agencies come checked, can change, and are sent', () => {
+      const update = vi.fn(() => of({}));
+      const { fixture, component, el } = render();
+      (TestBed.inject(UserService) as unknown as { update: typeof update }).update = update;
+      component.startEdit({ id: 9, username: 'fiel', idNumber: '1', active: true, roleId: 2, roleName: 'USUARIO', agencyId: 1,
+        agencyName: 'Buesaco 1', allowedAgencyIds: [1, 4], allowedAgencies: 'Buesaco 1, El Tambo' });
+      fixture.detectChanges();
+      const options = boxes(el, 'edit-allowed');
+      expect(options.map((b) => b.checked)).toEqual([true, false]);
+      options[0].click();
+      options[1].click();
+      component.saveEdit();
+      expect(update).toHaveBeenCalledWith(9, expect.objectContaining({ allowedAgencyIds: [5] }));
+    });
+
+    it('the Administrator works with his Agencias button: no checkboxes for that role', () => {
+      const { refresh, component, el } = render();
+      Object.assign(component, { roleId: 1, agencyId: 1 });
+      refresh();
+      expect(el.querySelector('[data-testid="create-allowed"]')).toBeNull();
+      component.roleId = 2;
+      refresh();
+      expect(el.querySelector('[data-testid="create-allowed"]')).not.toBeNull();
+    });
+
+    it('the list shows every agency where the user works', () => {
+      const { fixture, component, el } = render();
+      component.users.set([{ id: 9, username: 'fiel', idNumber: '1', active: true, roleId: 2, roleName: 'USUARIO', agencyId: 1,
+        agencyName: 'Buesaco 1', allowedAgencyIds: [1, 4], allowedAgencies: 'Buesaco 1, El Tambo' }]);
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="users"] tbody')?.textContent).toContain('Buesaco 1, El Tambo');
+    });
   });
 });
