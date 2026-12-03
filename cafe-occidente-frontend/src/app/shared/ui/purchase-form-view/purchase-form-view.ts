@@ -7,6 +7,7 @@ import { FieldRowComponent } from '../field-row/field-row';
 import { FormFieldComponent } from '../form-field/form-field';
 import { PaymentPanelComponent } from '../payment-panel/payment-panel';
 import { SectionDividerComponent } from '../section-divider/section-divider';
+import { PURCHASE_SIMULATION } from '../../utils/purchase-simulation';
 
 const THEME_BODY_CLASS: Record<PurchaseFormContent['theme'], string> = {
   sky: 'bg-panel-sky',
@@ -50,6 +51,8 @@ export class PurchaseFormViewComponent implements OnChanges {
   @Output() readonly closeRequested = new EventEmitter<void>();
 
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  /** En el simulador de compra no hay Imprimir. */
+  readonly simulation = !!inject(PURCHASE_SIMULATION);
 
   /** Pago cuadrado con Enter: el foco pasa a Imprimir y Enter imprime (saveOnce evita el doble guardado). */
   focusPrint(): void {

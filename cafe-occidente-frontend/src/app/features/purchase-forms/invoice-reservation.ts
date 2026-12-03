@@ -8,6 +8,8 @@ interface ReservingForm<T> {
   readonly invoiceReservation: WritableSignal<T | null>;
   readonly errorMessage: WritableSignal<string | null>;
   readonly messages: () => { readonly saveError?: string } | undefined;
+  /** Simulador de compra: no hay consecutivo, asi que no se pide la factura. */
+  readonly simulation?: object | null;
 }
 
 /**
@@ -19,6 +21,9 @@ export function reserveInvoice<T extends { readonly warning?: string | null }>(
   request: Observable<T>,
   refresh: () => void,
 ): void {
+  if (form.simulation) {
+    return;
+  }
   request.subscribe({
     next: (invoice) => {
       form.invoiceReservation.set(invoice);
