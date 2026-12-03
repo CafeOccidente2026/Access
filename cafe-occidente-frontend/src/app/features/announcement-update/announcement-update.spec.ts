@@ -17,7 +17,13 @@ const TYPES = [
 ];
 
 describe('AnnouncementUpdateComponent (HU-10, HU-11)', () => {
-  let service: { funds: ReturnType<typeof vi.fn>; publishAll: ReturnType<typeof vi.fn>; types: ReturnType<typeof vi.fn>; publishType: ReturnType<typeof vi.fn> };
+  let service: {
+    funds: ReturnType<typeof vi.fn>;
+    publishAll: ReturnType<typeof vi.fn>;
+    types: ReturnType<typeof vi.fn>;
+    publishType: ReturnType<typeof vi.fn>;
+    publishTypes: ReturnType<typeof vi.fn>;
+  };
 
   let navigation: { goTo: ReturnType<typeof vi.fn> };
 
@@ -28,7 +34,8 @@ describe('AnnouncementUpdateComponent (HU-10, HU-11)', () => {
       funds: vi.fn(() => of([{ id: 1, code: 'RP' }, { id: 2, code: 'LF' }])),
       publishAll: vi.fn(() => of([{ announcementNumber: 'SDBU-33' }])),
       types: vi.fn(() => of(TYPES)),
-      publishType: vi.fn(() => of({ announcementNumber: 'SDBU-34' })),
+      publishType: vi.fn(() => of([{ announcementNumber: 'SDBU-34' }])),
+      publishTypes: vi.fn(() => of([{ announcementNumber: 'SDBU-35' }])),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -160,7 +167,7 @@ describe('AnnouncementUpdateComponent (HU-10, HU-11)', () => {
     component.fundId = 1;
     component.openList();
     fixture.detectChanges();
-    const inputs = Array.from(el.querySelectorAll<HTMLInputElement>('[data-testid="types"] input'));
+    const inputs = Array.from(el.querySelectorAll<HTMLInputElement>('[data-testid="types"] tbody input'));
     expect(new Set(inputs.map((i) => i.id)).size).toBe(inputs.length);
     expect(inputs.map((i) => i.labels?.[0]?.textContent?.trim())).toEqual([
       'Pr Base Carg Perg Seco de RN', 'SobrePr Carga Esp de RN', 'Precio Pasilla de RN',
@@ -252,6 +259,91 @@ describe('AnnouncementUpdateComponent (HU-10, HU-11)', () => {
     expect(component.priceError).not.toBeNull();
     component.save();
     expect(service.publishAll).toHaveBeenCalledTimes(1);
+  });
+
+  // 3-dic: "Aplicar a todos" por columna, Guardar todos solo con lo que cambio, y sin cambios no se publica.
+  function openRows() {
+    const r = render();
+    r.component.fundId = 1;
+    r.component.openList();
+    r.fixture.detectChanges();
+    return r;
+  }
+
+  const rowValues = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('[data-testid="types"] tbody tr')).map((tr) => Array.from(tr.querySelectorAll('input')).map((i) => i.value));
+
+  it('Aplicar a todos: the value typed once fills that column in every row, and each row is still editable', () => {
+    const { fixture, component, el } = openRows();
+    const applyAll = el.querySelector('[data-testid="apply-all-defectiveUnitPrice"]') as HTMLInputElement;
+    expect(applyAll.labels?.[0]?.textContent?.trim()).toBe('Aplicar a todos: Precio Pasilla');
+
+    applyAll.value = '7500';
+    applyAll.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(rowValues(el).map((row) => row[2])).toEqual(['7.500', '7.500']);
+    expect(rowValues(el).map((row) => row[1])).toEqual(['80.000', '0']); // las otras columnas no cambian
+
+    const illyPasilla = el.querySelector('#type-pasilla-1') as HTMLInputElement;
+    illyPasilla.value = '8000';
+    illyPasilla.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(rowValues(el).map((row) => row[2])).toEqual(['7.500', '8.000']);
+    expect(component.rows()!.map((row) => row.defectiveUnitPrice)).toEqual(['7.500', '8.000']);
+  });
+
+  it('Guardar todos sends in one request only the types that changed', () => {
+    const { component } = openRows();
+    component.applyAll('defectiveUnitPrice', '6000'); // RN ya tenia 6.000: no cambia
+    component.onRowInput(component.rows()![1], 'basePriceLoad', '1600000');
+
+    component.saveAll();
+
+    expect(service.publishTypes).toHaveBeenCalledTimes(1);
+    expect(service.publishTypes).toHaveBeenCalledWith([
+      { fundId: 1, specialType: 'ILLY', basePriceLoad: 1600000, specialSurcharge: 0, defectiveUnitPrice: 6000 },
+    ]);
+    expect(component.message()).toBe('Anuncio actualizado');
+  });
+
+  it('without changes Guardar todos sends nothing and says so', () => {
+    const { component } = openRows();
+    component.saveAll();
+    expect(service.publishTypes).not.toHaveBeenCalled();
+    expect(component.message()).toBe('No hubo cambios: no se publicó ningún anuncio.');
+  });
+
+  it('when the server publishes nothing (same values as the current one) it says so and does not close', () => {
+    service.publishAll.mockReturnValue(of([]));
+    service.publishType.mockReturnValue(of([]));
+    const { component } = openRows();
+    component.saveRow(component.rows()![0]);
+    expect(component.message()).toBe('No hubo cambios: no se publicó ningún anuncio.');
+
+    component.onPriceInput('1546900');
+    component.save();
+    expect(component.message()).toBe('No hubo cambios: no se publicó ningún anuncio.');
+    vi.advanceTimersByTime(SUCCESS_MESSAGE_DURATION_MS);
+    expect(navigation.goTo).not.toHaveBeenCalled();
+  });
+
+  it('double submit: Guardar todos sends once while saving and its button is disabled', () => {
+    const pending = new Subject<unknown[]>();
+    service.publishTypes.mockReturnValue(pending);
+    const { fixture, component, el } = openRows();
+    component.applyAll('specialSurcharge', '90000');
+
+    component.saveAll();
+    component.saveAll();
+    fixture.detectChanges();
+    expect(service.publishTypes).toHaveBeenCalledTimes(1);
+    const saveAll = el.querySelector('[data-testid="save-all"] button') as HTMLButtonElement;
+    expect(saveAll.disabled).toBe(true);
+
+    pending.next([]);
+    pending.complete();
+    fixture.detectChanges();
+    expect(saveAll.disabled).toBe(false);
   });
 
   it('typing in the middle of a price keeps the cursor next to the same digit, also in the list', () => {

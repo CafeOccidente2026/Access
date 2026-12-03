@@ -25,7 +25,7 @@ describe('AnnouncementUpdateHuskComponent - validación numérica en vivo', () =
   let component: AnnouncementUpdateHuskComponent;
 
   function setup() {
-    createHuskSpy = vi.fn(() => of({ announcementNumber: 'SDBU-8' }));
+    createHuskSpy = vi.fn(() => of([{ announcementNumber: 'SDBU-8' }]));
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -91,7 +91,7 @@ describe('AnnouncementUpdateHuskComponent (HU-12)', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    createHusk = vi.fn(() => of({ announcementNumber: 'SDBU-8' }));
+    createHusk = vi.fn(() => of([{ announcementNumber: 'SDBU-8' }]));
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -152,7 +152,7 @@ describe('AnnouncementUpdateHuskComponent (HU-12)', () => {
     const button = el.querySelector('app-button button') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
 
-    pending.next({ announcementNumber: 'SDBU-8' });
+    pending.next([{ announcementNumber: 'SDBU-8' }]);
     pending.complete();
     fixture.detectChanges();
     expect(button.disabled).toBe(false);
@@ -171,5 +171,14 @@ describe('AnnouncementUpdateHuskComponent (HU-12)', () => {
     expect(component.message()).toBe('Anuncio actualizado');
     vi.advanceTimersByTime(1);
     expect(component.message()).toBeNull();
+  });
+
+  it('3-dic: with the same values as the current announcement nothing is published, and it says so', () => {
+    createHusk.mockReturnValue(of([]));
+    const { component } = render();
+    component.onNumericInput('basePriceLoad', '1200000');
+    component.onNumericInput('pointPrice', '9600');
+    component.update();
+    expect(component.message()).toBe('No hubo cambios: no se publicó ningún anuncio.');
   });
 });
