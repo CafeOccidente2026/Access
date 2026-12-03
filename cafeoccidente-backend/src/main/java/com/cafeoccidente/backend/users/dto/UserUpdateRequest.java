@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 
 /**
  * Edicion de un usuario por el Administrador (pedido del area, 3-dic): todos sus datos. La cedula vacia deja la que
@@ -21,5 +22,7 @@ public record UserUpdateRequest(
         @NotNull Long agencyId,
         @NotNull Boolean active,
         @Pattern(regexp = "^$|" + UserRequest.PASSWORD_PATTERN, message = UserRequest.PASSWORD_MESSAGE)
-                String password) {
+                String password,
+        /** Otras agencias en que puede trabajar (3-dic); null las deja como estan. */
+        List<Long> allowedAgencyIds) {
 }

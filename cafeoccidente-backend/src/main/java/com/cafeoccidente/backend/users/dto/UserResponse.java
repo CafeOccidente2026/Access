@@ -1,5 +1,7 @@
 package com.cafeoccidente.backend.users.dto;
 
+import java.util.List;
+
 /** Los nombres vienen del tercero de su cedula (RN-07.5); nulos si no tiene. */
 public record UserResponse(
         Long id,
@@ -13,5 +15,8 @@ public record UserResponse(
         String firstName,
         String secondName,
         String lastName,
-        String secondLastName) {
+        String secondLastName,
+        /** Agencias en que puede trabajar (3-dic), con la asignada; los nombres van al historial. */
+        List<Long> allowedAgencyIds,
+        String allowedAgencies) {
 }
