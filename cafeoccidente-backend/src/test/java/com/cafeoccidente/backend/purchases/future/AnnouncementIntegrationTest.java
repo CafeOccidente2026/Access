@@ -239,6 +239,87 @@ class AnnouncementIntegrationTest {
                 .hasMessage("El anuncio " + yesterday + " ya no está vigente: empiece la compra otra vez");
     }
 
+    private int publications() {
+        return jdbc.queryForObject("SELECT count(*) FROM historial_cambios WHERE entidad = 'ANUNCIO' AND accion = 'PUBLICAR'",
+                Integer.class);
+    }
+
+    private static String type(String specialType, Object basePriceLoad, Object surcharge, Object pasilla) {
+        return "{\"specialType\": \"" + specialType + "\", \"basePriceLoad\": " + basePriceLoad + ", \"specialSurcharge\": "
+                + surcharge + ", \"defectiveUnitPrice\": " + pasilla;
+    }
+
+    // 3-dic: guardar sin cambios no crea anuncios nuevos; solo se publica lo que cambio.
+    @Test
+    void savingTheSamePriceOfTheDayAgainPublishesNothing() throws Exception {
+        publishAll("1546900").andExpect(status().isCreated());
+        int before = maxNumber(1);
+        int history = publications();
+
+        publishAll("1546900").andExpect(status().isCreated()).andExpect(jsonPath("$.length()").value(0));
+
+        assertThat(maxNumber(1)).isEqualTo(before);
+        assertThat(publications()).isEqualTo(history);
+    }
+
+    @Test
+    void aTypeWithTheSameValuesAsTheCurrentAnnouncementIsNotPublishedAgain() throws Exception {
+        String rn = type("RN", 1500000, 80000, 6000).replace("{", "{\"fundId\": " + rp + ", ") + "}";
+        publishType(rn).andExpect(status().isCreated()).andExpect(jsonPath("$.length()").value(1));
+        int before = maxNumber(1);
+
+        publishType(rn).andExpect(status().isCreated()).andExpect(jsonPath("$.length()").value(0));
+        // Sin precio se usa el vigente: con los mismos valores tampoco se publica.
+        publishType("{\"fundId\": " + rp + ", \"specialType\": \"RN\", \"specialSurcharge\": 80000, \"defectiveUnitPrice\": 6000}")
+                .andExpect(jsonPath("$.length()").value(0));
+
+        assertThat(maxNumber(1)).isEqualTo(before);
+    }
+
+    @Test
+    void theBatchPublishesOnlyTheTypesThatChanged() throws Exception {
+        publishAll("1546900").andExpect(status().isCreated());
+        var cv = announcementService.types(rp).stream().filter(t -> t.specialType().equals("CV")).findFirst().orElseThrow();
+        int before = maxNumber(1);
+        String body = "[" + type("RN", 1546900, 90000, 0) + ", \"fundId\": " + rp + "}, "
+                + type("CV", cv.basePriceLoad(), cv.specialSurcharge(), cv.defectiveUnitPrice()) + ", \"fundId\": " + rp + "}, "
+                + type("ILLY", 1600000, 0, 0) + ", \"fundId\": " + rp + "}]";
+
+        mockMvc.perform(post("/api/announcements/types/batch").header("Authorization", operations)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"types\": " + body + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].specialType").value("RN"))
+                .andExpect(jsonPath("$[1].specialType").value("ILLY"));
+
+        assertThat(maxNumber(1)).isEqualTo(before + 2);
+        assertThat(announcementService.findLatest(1L, rp, "ILLY").basePriceLoad()).isEqualByComparingTo("1600000");
+    }
+
+    @Test
+    void theBatchValidatesEveryTypeAndNeedsAtLeastOne() throws Exception {
+        mockMvc.perform(post("/api/announcements/types/batch").header("Authorization", operations)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"types\": []}")).andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/announcements/types/batch").header("Authorization", operations)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"types\": [{\"fundId\": " + rp + ", \"specialType\": \"RN\"}]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void thePasillaAnnouncementWithTheSameValuesIsNotPublishedAgain() throws Exception {
+        String pasilla = "{\"basePriceLoad\": 1234567, \"pointPrice\": 9876}";
+        mockMvc.perform(post("/api/announcements/husk").header("Authorization", operations)
+                .contentType(MediaType.APPLICATION_JSON).content(pasilla)).andExpect(jsonPath("$.length()").value(1));
+        int before = maxNumber(1);
+
+        mockMvc.perform(post("/api/announcements/husk").header("Authorization", operations)
+                        .contentType(MediaType.APPLICATION_JSON).content(pasilla))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        assertThat(maxNumber(1)).isEqualTo(before);
+    }
+
     @Test
     void d5TheObsoleteColumnsOfAnnouncementsAreGone() {
         List<String> columns = jdbc.queryForList(
