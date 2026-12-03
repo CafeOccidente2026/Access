@@ -26,10 +26,13 @@ import com.cafeoccidente.backend.users.repository.UserRepository;
 import com.cafeoccidente.backend.users.service.UserService;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -117,8 +120,11 @@ public class UserServiceImpl implements UserService {
         user.setUsername(request.username());
         user.setIdNumber(request.idNumber());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setRole(role(request.roleId()));
-        user.setAgency(agency(request.agencyId()));
+        Role role = role(request.roleId());
+        Agency agency = agency(request.agencyId());
+        user.setRole(role);
+        user.setAgency(agency);
+        user.setAllowedAgencies(allowedAgencies(role, agency, request.allowedAgencyIds()));
         user.setActive(true);
         Grower grower = ensureGrower(user);
         UserResponse created = userMapper.toResponse(userRepository.save(user), grower);
@@ -151,10 +157,14 @@ public class UserServiceImpl implements UserService {
         }
         UserResponse before = userMapper.toResponse(user, grower(user.getIdNumber()));
         Agency agency = agency(request.agencyId());
+        Set<Agency> allowed = allowedAgencies(role, agency, request.allowedAgencyIds() != null
+                ? request.allowedAgencyIds() : before.allowedAgencyIds());
+        boolean allowedChanged = !ids(allowed).equals(user.allowedAgencyIds());
         // S6 y pedido del 3-dic: cambiar lo que identifica al usuario (nombre de usuario, cedula, rol, agencia, clave),
         // o desactivarlo, cierra sus sesiones abiertas. Los nombres son del tercero y no las cierran.
         if (passwordChanged || !username.equals(user.getUsername()) || !Objects.equals(idNumber, user.getIdNumber())
                 || !role.getId().equals(user.getRole().getId()) || !agency.getId().equals(user.getAgency().getId())
+                || allowedChanged
                 || (user.isActive() && !request.active())) {
             user.setTokenVersion(user.getTokenVersion() + 1);
         }
@@ -162,6 +172,8 @@ public class UserServiceImpl implements UserService {
         user.setIdNumber(idNumber);
         user.setRole(role);
         user.setAgency(agency);
+        user.getAllowedAgencies().clear();
+        user.getAllowedAgencies().addAll(allowed);
         user.setActive(request.active());
         if (passwordChanged) {
             user.setPasswordHash(passwordEncoder.encode(request.password()));
@@ -258,6 +270,23 @@ public class UserServiceImpl implements UserService {
         return value == null || value.isBlank();
     }
 
+    /**
+     * Agencias en que puede trabajar (3-dic): la asignada y las marcadas. El Administrador trabaja con su boton Agencias,
+     * asi que solo queda la asignada.
+     */
+    private Set<Agency> allowedAgencies(Role role, Agency assigned, List<Long> others) {
+        Set<Agency> allowed = new LinkedHashSet<>();
+        allowed.add(assigned);
+        if (others != null && !Roles.ADMINISTRADOR.equals(role.getName())) {
+            others.stream().filter(id -> !id.equals(assigned.getId())).distinct().forEach(id -> allowed.add(agency(id)));
+        }
+        return allowed;
+    }
+
+    private static Set<Long> ids(Set<Agency> agencies) {
+        return agencies.stream().map(Agency::getId).collect(Collectors.toCollection(TreeSet::new));
+    }
+
     private Grower grower(String idNumber) {
         return idNumber == null ? null : growerRepository.findByIdNumber(idNumber).orElse(null);
     }
@@ -272,7 +301,8 @@ public class UserServiceImpl implements UserService {
 
     /** Los nombres van en el historial del tercero, no en el del usuario. */
     private static Map<String, String> snapshot(UserResponse user) {
-        return Snapshots.of(user, "id", "roleId", "agencyId", "firstName", "secondName", "lastName", "secondLastName");
+        return Snapshots.of(user, "id", "roleId", "agencyId", "firstName", "secondName", "lastName", "secondLastName",
+                "allowedAgencyIds");
     }
 
     /**

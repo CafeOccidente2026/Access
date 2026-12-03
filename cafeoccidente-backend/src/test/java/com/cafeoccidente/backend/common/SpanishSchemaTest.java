@@ -24,7 +24,7 @@ class SpanishSchemaTest {
             "formas_pago_compras", "historial_cambios", "inventarios", "movimientos_caja", "movimientos_caja_menor", "permisos",
             "prefijos_sugeridos",
             "productos", "registros_control", "remesas", "remisiones", "remisiones_detalle", "roles", "suministros",
-            "terceros", "usuarios");
+            "terceros", "usuarios", "usuarios_agencias");
 
     private static final String NAME = "[a-z0-9_]+";
 

@@ -74,6 +74,9 @@ export class UserManagementComponent {
   roleId: number | null = null;
   agencyId: number | null = null;
   readonly userError = signal<string | null>(null);
+  /** Otras agencias en que trabaja el usuario (3-dic), al crear y al editar. */
+  allowedAgencyIds: number[] = [];
+  editAllowedAgencyIds: number[] = [];
 
   /** El ojito de la contrasena (pedido del 3-dic), al crear y al editar. */
   readonly showPassword = signal(false);
@@ -198,6 +201,7 @@ export class UserManagementComponent {
         password: this.password,
         roleId: this.roleId,
         agencyId: this.agencyId,
+        allowedAgencyIds: this.others(this.allowedAgencyIds, this.agencyId, this.roleId),
       })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
@@ -222,6 +226,7 @@ export class UserManagementComponent {
     this.editAgencyId = user.agencyId;
     this.editActive = user.active;
     this.editPassword = '';
+    this.editAllowedAgencyIds = (user.allowedAgencyIds ?? []).filter((id) => id !== user.agencyId);
     this.editing.set(user);
     // Pedido del 18-nov: el cuadro sale arriba; la pantalla sube a el y el cursor queda en su primer campo.
     setTimeout(() => {
@@ -263,6 +268,7 @@ export class UserManagementComponent {
         agencyId: this.editAgencyId,
         active: this.editActive,
         password: this.editPassword || null,
+        allowedAgencyIds: this.others(this.editAllowedAgencyIds, this.editAgencyId, this.editRoleId),
       })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
@@ -287,6 +293,25 @@ export class UserManagementComponent {
       next: () => this.editNotice.set(this.page()?.userUnlockedMessage ?? null),
       error: (err: HttpErrorResponse) => this.editError.set(apiError(err) ?? this.page()?.errorMessage ?? null),
     });
+  }
+
+  /** El Administrador trabaja con su boton Agencias: no se le marcan agencias (3-dic). */
+  isAdminRole(roleId: number | null): boolean {
+    return this.roles().find((r) => r.id === roleId)?.name === 'ADMINISTRADOR';
+  }
+
+  /** Las agencias que se le pueden permitir ademas de la asignada. */
+  otherAgencies(assignedId: number | null): Agency[] {
+    return this.agencies().filter((a) => a.id !== assignedId);
+  }
+
+  toggleAllowed(list: number[], agencyId: number): number[] {
+    return list.includes(agencyId) ? list.filter((id) => id !== agencyId) : [...list, agencyId];
+  }
+
+  /** Las marcadas, sin la asignada; ninguna para el Administrador. */
+  private others(list: number[], assignedId: number | null, roleId: number | null): number[] {
+    return this.isAdminRole(roleId) ? [] : list.filter((id) => id !== assignedId);
   }
 
   askDelete(): void {

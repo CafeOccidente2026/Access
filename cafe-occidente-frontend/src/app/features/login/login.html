@@ -47,4 +47,20 @@
       </div>
     </div>
   </div>
+
+  <!-- Pedido del 3-dic: el fiel con varias agencias escoge en cual trabaja hoy, en cada inicio de sesion. -->
+  <div *ngIf="agencyChoices().length" data-testid="agency-choice" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div class="flex w-[360px] flex-col gap-3 rounded-lg bg-white p-5 shadow-2xl">
+      <p class="text-sm font-semibold text-slate-700">{{ p.form.agencyQuestion }}</p>
+      <app-button
+        *ngFor="let agency of agencyChoices()"
+        [label]="agency.name"
+        variant="access"
+        (pressed)="chooseAgency(agency.id)"
+      ></app-button>
+      <div class="flex justify-end pt-2">
+        <app-button [label]="p.form.cancelLabel" variant="access" (pressed)="cancelAgency()"></app-button>
+      </div>
+    </div>
+  </div>
 </app-window-shell>

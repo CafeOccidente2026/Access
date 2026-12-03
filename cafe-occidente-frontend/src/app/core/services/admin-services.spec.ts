@@ -26,7 +26,7 @@ describe('AgencyService and UserService', () => {
 
   it('edits a user with PUT /users/{id}', () => {
     const body = { username: 'ana', idNumber: null, firstName: null, secondName: null, lastName: null,
-      secondLastName: null, roleId: 2, agencyId: 4, active: false, password: null };
+      secondLastName: null, roleId: 2, agencyId: 4, active: false, password: null, allowedAgencyIds: [] };
     TestBed.inject(UserService).update(7, body).subscribe();
     const req = http.expectOne(`${API_BASE_URL}/users/7`);
     expect(req.request.method).toBe('PUT');

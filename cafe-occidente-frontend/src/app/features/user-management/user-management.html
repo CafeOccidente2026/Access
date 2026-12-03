@@ -52,6 +52,15 @@
           <option *ngFor="let agency of agencies()" [ngValue]="agency.id">{{ agency.name }}</option>
         </select>
       </label>
+      <div *ngIf="editAgencyId && !isAdminRole(editRoleId) && otherAgencies(editAgencyId).length" data-testid="edit-allowed" class="flex items-start gap-2 text-sm">
+        <span class="w-32 shrink-0 font-medium text-slate-700">{{ p.allowedAgenciesLabel }}:</span>
+        <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <label *ngFor="let agency of otherAgencies(editAgencyId)" class="flex items-center gap-1">
+            <input type="checkbox" [checked]="editAllowedAgencyIds.includes(agency.id)" (change)="editAllowedAgencyIds = toggleAllowed(editAllowedAgencyIds, agency.id)" />
+            {{ agency.name }}
+          </label>
+        </div>
+      </div>
       <label class="flex items-center gap-2 text-sm">
         <span class="w-32 shrink-0 font-medium text-slate-700">{{ p.activeLabel }}:</span>
         <input type="checkbox" [(ngModel)]="editActive" />
@@ -174,6 +183,16 @@
         </select>
       </label>
 
+      <div *ngIf="agencyId && !isAdminRole(roleId) && otherAgencies(agencyId).length" data-testid="create-allowed" class="flex items-start gap-2 text-sm">
+        <span class="w-32 shrink-0 font-medium text-slate-700">{{ p.allowedAgenciesLabel }}:</span>
+        <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <label *ngFor="let agency of otherAgencies(agencyId)" class="flex items-center gap-1">
+            <input type="checkbox" [checked]="allowedAgencyIds.includes(agency.id)" (change)="allowedAgencyIds = toggleAllowed(allowedAgencyIds, agency.id)" />
+            {{ agency.name }}
+          </label>
+        </div>
+      </div>
+
       <app-confirm-dialog *ngIf="userError() as m" [message]="m" (confirmed)="userError.set(null)"></app-confirm-dialog>
 
       <div class="flex justify-end">
@@ -199,7 +218,7 @@
             <td class="py-1">{{ user.username }}</td>
             <td class="py-1">{{ user.idNumber }}</td>
             <td class="py-1">{{ user.roleName }}</td>
-            <td class="py-1">{{ user.agencyName }}</td>
+            <td class="py-1">{{ user.allowedAgencies || user.agencyName }}</td>
             <td class="py-1">{{ user.active ? p.yes : p.no }}</td>
             <td class="py-1 text-right">
               <button type="button" class="text-blue-700 underline" (click)="startEdit(user)">{{ p.editButton }}</button>

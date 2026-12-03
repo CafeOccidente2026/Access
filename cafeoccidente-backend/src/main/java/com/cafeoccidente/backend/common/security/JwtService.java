@@ -16,6 +16,8 @@ public class JwtService {
     static final String SHORT_SECRET = "JWT_SECRET debe tener al menos 32 caracteres (por ejemplo: openssl rand -base64 48)";
     private static final int MIN_SECRET_LENGTH = 32;
     private static final String TOKEN_VERSION = "tv";
+    /** Agencia escogida al iniciar sesion (3-dic): firmada, el cliente no la puede cambiar. */
+    private static final String AGENCY = "ag";
 
     private final SecretKey key;
     private final long expirationMs;
@@ -32,11 +34,17 @@ public class JwtService {
     }
 
     public String generateToken(SecurityUser user) {
+        return generateToken(user, null);
+    }
+
+    /** {@code agencyId}: la agencia de la sesion; null para el Administrador (usa su boton Agencias). */
+    public String generateToken(SecurityUser user, Long agencyId) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(user.getUsername())
                 .claim("userId", user.getUserId())
                 .claim(TOKEN_VERSION, user.getUser().getTokenVersion())
+                .claim(AGENCY, agencyId)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(key)
@@ -50,6 +58,11 @@ public class JwtService {
     /** S6: la version con que se emitio el token; null en los emitidos antes de S6. */
     public Integer extractTokenVersion(String token) {
         return parseClaims(token).get(TOKEN_VERSION, Integer.class);
+    }
+
+    /** La agencia escogida al iniciar sesion; null en los tokens sin agencia. */
+    public Long extractAgencyId(String token) {
+        return parseClaims(token).get(AGENCY, Long.class);
     }
 
     public boolean isValid(String token) {
