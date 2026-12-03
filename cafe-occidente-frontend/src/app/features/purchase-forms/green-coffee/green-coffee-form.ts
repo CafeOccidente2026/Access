@@ -29,6 +29,8 @@ import { serverError } from '../../../shared/utils/server-error';
 import { reserveInvoice } from '../invoice-reservation';
 import { FEDERATION_KEYS, loadFederation } from '../federation';
 import { localToday } from '../../../shared/utils/local-date';
+import { PurchaseSimulatorService } from '../../purchase-simulator/purchase-simulator.service';
+import { PURCHASE_SIMULATION, followSellerKind, requiredKeys, simulate } from '../simulation-mode';
 
 /** Valores digitados, indexados por la `key` del campo en purchase-form-green.json. */
 type FormModel = Record<string, string>;
@@ -95,6 +97,9 @@ export class GreenCoffeeFormComponent extends UnsavedCloseForm {
   private readonly growerService = inject(GrowerService);
   private readonly authService = inject(AuthService);
   private readonly elementRef = inject(ElementRef);
+  /** Simulador de compra: sin consecutivo, sin guardar ni imprimir; null en la compra real. */
+  private readonly simulation = inject(PURCHASE_SIMULATION);
+  private readonly simulator = inject(PurchaseSimulatorService);
 
   private readonly base = toSignal(this.content.loadJson<GreenCoffeeContent>('purchase-form-green'));
   readonly messages = computed<GreenCoffeeMessages | undefined>(() => this.base()?.messages);
@@ -132,6 +137,7 @@ export class GreenCoffeeFormComponent extends UnsavedCloseForm {
     this.prefillAgency();
     this.reserveInvoiceNumber();
     this.loadAnnouncementInfo();
+    followSellerKind(this.simulation, () => this.model, () => this.recalculate());
     // Foco en el primer campo apenas carga el contenido - ver mismo fix en dry-coffee-form.ts.
     effect(() => {
       if (this.base()) {
@@ -157,7 +163,11 @@ export class GreenCoffeeFormComponent extends UnsavedCloseForm {
       return;
     }
     const value = (this.model[key] ?? '').trim();
-    if (value === '' && REQUIRED.includes(key)) {
+    if (value === '' && this.simulation && key === 'idPart1') {
+      this.skipSeller();
+      return;
+    }
+    if (value === '' && requiredKeys(this.simulation, REQUIRED).includes(key)) {
       return;
     }
     if (value === '' && ZERO_IF_EMPTY.includes(key)) {
@@ -197,6 +207,9 @@ export class GreenCoffeeFormComponent extends UnsavedCloseForm {
 
   /** "Para asignar # factura verdes": siguiente factura propia de VERDES. */
   private reserveInvoiceNumber(): void {
+    if (this.simulation) {
+      return;
+    }
     reserveInvoice(this, this.service.nextInvoiceNumber(), () => this.tick.update((n) => n + 1));
   }
 
@@ -226,6 +239,10 @@ export class GreenCoffeeFormComponent extends UnsavedCloseForm {
   private lookupGrower(): void {
     lookupSeller(this, this.growerService, this.locked, () => this.tick.update((n) => n + 1), () => {
       this.lookupProgram();
+      if (this.simulation) {
+        this.advanceFocus('idPart1');
+        return;
+      }
       askCellphoneOr(this.elementRef.nativeElement, this, () => this.advanceFocus('idPart1'));
     });
   }
@@ -241,7 +258,10 @@ export class GreenCoffeeFormComponent extends UnsavedCloseForm {
     if (!request) {
       return;
     }
-    this.service.preview(request).subscribe({
+    const calculation$ = this.simulation
+      ? simulate(this.simulator, this.simulation, 'GREEN', this.model['idPart1'], request)
+      : this.service.preview(request);
+    calculation$.subscribe({
       next: (c) => {
         this.calc.set(c);
         this.tick.update((n) => n + 1);
@@ -257,7 +277,7 @@ export class GreenCoffeeFormComponent extends UnsavedCloseForm {
   private buildRequest(): GreenCoffeePurchaseRequest | null {
     const info = this.announcementInfo();
     const invoiceNumber = this.invoiceReservation()?.invoiceNumber;
-    if (!invoiceNumber || !info || !hasRequired(this.model, REQUIRED)) {
+    if ((!invoiceNumber && !this.simulation) || !info || !hasRequired(this.model, requiredKeys(this.simulation, REQUIRED))) {
       return null;
     }
     return {
@@ -327,13 +347,21 @@ export class GreenCoffeeFormComponent extends UnsavedCloseForm {
     this.focusField(FOCUS_ORDER[0]);
   }
 
+  /** Simulación sin cédula: Cédula queda en blanco y se sigue con el primer dato de la compra. */
+  private skipSeller(): void {
+    this.locked.add('idPart1');
+    this.tick.update((n) => n + 1);
+    this.advanceFocus('idPart1');
+  }
+
   protected override hasUnsavedInput(): boolean {
-    return EDITABLE.some((k) => (this.model[k] ?? '').trim() !== '');
+    return !this.simulation && EDITABLE.some((k) => (this.model[k] ?? '').trim() !== '');
   }
 
 
   private canPrint(): boolean {
     return (
+      !this.simulation &&
       !!this.payment() &&
       !!this.announcementInfo() &&
       !!this.invoiceReservation() &&
