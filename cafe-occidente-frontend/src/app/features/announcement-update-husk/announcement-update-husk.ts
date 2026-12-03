@@ -126,9 +126,9 @@ export class AnnouncementUpdateHuskComponent {
       .createHusk({ basePriceLoad, pointPrice })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-      // RN-09.2: "Anuncio actualizado" durante 3 segundos.
-      next: () => {
-        this.message.set(this.page()?.successMessage ?? null);
+      // RN-09.2: "Anuncio actualizado" durante 3 segundos; 3-dic: si no cambio nada, se dice.
+      next: (published) => {
+        this.message.set((published.length ? this.page()?.successMessage : this.page()?.noChangesMessage) ?? null);
         this.successMessageTimeout = setTimeout(() => this.message.set(null), SUCCESS_MESSAGE_DURATION_MS);
       },
       error: (err) => {
