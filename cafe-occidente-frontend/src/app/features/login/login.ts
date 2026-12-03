@@ -8,7 +8,7 @@ import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ContentService } from '../../core/services/content.service';
 import { NavigationService } from '../../core/services/navigation.service';
-import { AppButtonComponent, WindowShellComponent } from '../../shared/ui';
+import { AppButtonComponent, PasswordToggleComponent, WindowShellComponent } from '../../shared/ui';
 import { LoginContent, ShellContent } from './login.model';
 
 /** Orden de captura y de avance de foco al presionar Enter. */
@@ -18,7 +18,7 @@ const FOCUS_ORDER: readonly string[] = ['username', 'password'];
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, WindowShellComponent, AppButtonComponent],
+  imports: [CommonModule, FormsModule, WindowShellComponent, AppButtonComponent, PasswordToggleComponent],
   templateUrl: './login.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

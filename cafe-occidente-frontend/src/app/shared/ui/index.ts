@@ -16,3 +16,4 @@ export * from './invoice-navigator/invoice-navigator';
 export * from './pdf-generating/pdf-generating';
 export * from './resolution-alert/resolution-alert';
 export * from './live-thousands/live-thousands.directive';
+export * from './password-toggle/password-toggle';
