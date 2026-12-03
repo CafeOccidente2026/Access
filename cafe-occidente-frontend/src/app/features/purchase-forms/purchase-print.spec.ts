@@ -69,4 +69,13 @@ describe('saveAndPrint', () => {
     expect(saveError).toHaveBeenCalledTimes(1);
     expect(refresh).not.toHaveBeenCalled();
   });
+
+  it('en el simulador no guarda ni abre la factura', () => {
+    const save = vi.fn(() => throwError(() => new Error('no debe llamarse')));
+    const f = { ...form(), simulation: {} };
+    saveAndPrint(f, { name: 'Pasilla', save, invoice: vi.fn(), messages: () => undefined, refresh: vi.fn() });
+
+    expect(save).not.toHaveBeenCalled();
+    expect(f.saving()).toBe(false);
+  });
 });

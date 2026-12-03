@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { defer, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { reserveInvoice } from './invoice-reservation';
@@ -33,5 +33,14 @@ describe('reserveInvoice', () => {
     reserveInvoice(f, throwError(() => ({ error: { message: 'Numeración vencida' } })), refresh);
     expect(f.errorMessage()).toBe('Numeración vencida');
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('en el simulador no pide la factura: no hay consecutivo', () => {
+    const f = { ...form(), simulation: {} };
+    const request = vi.fn(() => of({ invoiceNumber: 1, warning: null }));
+    reserveInvoice(f, defer(request), vi.fn());
+
+    expect(request).not.toHaveBeenCalled();
+    expect(f.invoiceReservation()).toBeNull();
   });
 });
