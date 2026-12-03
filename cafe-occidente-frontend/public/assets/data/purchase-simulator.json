@@ -1,76 +1,33 @@
 {
-  "windowTitle": "SIMULADOR DE COMPRA",
   "banner": "SIMULACIÓN — NO SE GUARDA NI GENERA FACTURA",
   "kindLabel": "Tipo de compra",
   "kinds": [
-    { "value": "DRY", "label": "Café seco" },
-    { "value": "HUSK", "label": "Pasilla" },
-    { "value": "GREEN", "label": "Café verde" }
+    {
+      "value": "DRY",
+      "label": "Café seco"
+    },
+    {
+      "value": "HUSK",
+      "label": "Pasilla"
+    },
+    {
+      "value": "GREEN",
+      "label": "Café verde"
+    }
   ],
-  "fundLabel": "Fondo",
-  "specialLabel": "Especial",
-  "specials": [
-    "RN", "RAINFOREST", "RAIN TE", "NESS TE", "NESPRESSO - FTUSA", "NESPRESSO LATE HARVEST - FTUSA", "TE", "ESTANDAR",
-    "ESTANDAR FED", "REGIONAL NARIÑO 4C", "EXPON", "EXPOR", "MICROLNESS", "ILLY", "NESPRESSO CON TAZA - FTUSA",
-    "NESPRESSO LATE HARVEST CON TAZA - FTUSA", "REGIONAL NARIÑO DIFERENCIADO 85 - 85.9",
-    "COLOMBIA TIERRA DE DIVERSIDAD NESS", "MICROLOTES 88+", "MICROLOTES 86 - 87.9",
-    "REGIONAL NARIÑO DIFERENCIADO 84 - 84.9", "COLOMBIA TIERRA DE DIVERSIDAD RN", "CORR", "CV"
-  ],
-  "idNumberLabel": "Cédula (opcional)",
-  "idNumberHint": "Con cédula se consulta el vendedor (no se crea ni se modifica). Sin cédula, elija el tipo de vendedor.",
-  "sellerKindLabel": "Tipo de vendedor",
+  "sellerKindLabel": "Tipo de vendedor (si no escribe cédula)",
   "sellerKinds": [
-    { "value": "ASOCIADO", "label": "Asociado" },
-    { "value": "NO_ASOCIADO", "label": "No asociado" },
-    { "value": "ASOCIACION", "label": "Asociación" }
-  ],
-  "fields": {
-    "DRY": [
-      { "key": "bagsCount", "label": "Sacos" },
-      { "key": "grossKg", "label": "Kilos Brutos" },
-      { "key": "tareKg", "label": "Destare" },
-      { "key": "totalStoredWeight", "label": "Peso Tot Alm" },
-      { "key": "defectiveStoredWeight", "label": "Peso Pasilla" },
-      { "key": "penalty", "label": "Castigo" },
-      { "key": "freightDiscount", "label": "Descuento Fro" },
-      { "key": "otherDiscounts", "label": "Otros Desctos" }
-    ],
-    "HUSK": [
-      { "key": "almondWeight", "label": "Peso Almendra" },
-      { "key": "bagsCount", "label": "Sacos" },
-      { "key": "grossKg", "label": "Kilos Brutos" },
-      { "key": "tareKg", "label": "Destare" },
-      { "key": "shrinkageDiscount", "label": "Desc. Merma" },
-      { "key": "otherDiscounts", "label": "Otros Desctos" }
-    ],
-    "GREEN": [
-      { "key": "bagsCount", "label": "Sacos" },
-      { "key": "grossKg", "label": "Kilos Brutos" },
-      { "key": "tareKg", "label": "Destare" },
-      { "key": "penalty", "label": "Castigo" },
-      { "key": "compKgPrice", "label": "Vr Kilo Comp" },
-      { "key": "shrinkageDiscount", "label": "Desc. Merma" },
-      { "key": "otherDiscounts", "label": "Otros Desctos" }
-    ]
-  },
-  "simulateLabel": "Simular",
-  "resultTitle": "Resultado de la simulación",
-  "sellerLabel": "Vendedor",
-  "results": [
-    { "key": "netKg", "label": "Kilos Netos", "decimals": "count" },
-    { "key": "greenKg", "label": "Kilos Verde", "decimals": "count" },
-    { "key": "wastePercentage", "label": "% Merma", "decimals": "count" },
-    { "key": "defectivePercentage", "label": "% Pasilla", "decimals": "count" },
-    { "key": "healthyStoredWeight", "label": "Peso Alm Sana", "decimals": "count" },
-    { "key": "healthyPercentage", "label": "% Alm Sana", "decimals": "count" },
-    { "key": "almondPercentage", "label": "% Almendra", "decimals": "count" },
-    { "key": "basePriceLoad", "label": "Pr Base Carga", "decimals": "currency" },
-    { "key": "unitPrice", "label": "Vr Kilo", "decimals": "currency" },
-    { "key": "grossValue", "label": "Vr Bruto", "decimals": "currency" },
-    { "key": "associateContribution", "label": "Aporte Asociado", "decimals": "currency" },
-    { "key": "cooperativeDiscount", "label": "Desc. Cooperativa", "decimals": "currency" },
-    { "key": "withholding", "label": "Retefuente", "decimals": "currency" },
-    { "key": "netToPay", "label": "Valor a Pagar", "decimals": "currency" }
-  ],
-  "errorMessage": "No se pudo simular"
+    {
+      "value": "ASOCIADO",
+      "label": "Asociado"
+    },
+    {
+      "value": "NO_ASOCIADO",
+      "label": "No asociado"
+    },
+    {
+      "value": "ASOCIACION",
+      "label": "Asociación"
+    }
+  ]
 }
