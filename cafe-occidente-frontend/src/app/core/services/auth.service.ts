@@ -29,8 +29,11 @@ export class AuthService {
   login(request: LoginRequest): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${API_BASE_URL}/auth/login`, request).pipe(
       tap((response) => {
-        localStorage.setItem(TOKEN_KEY, response.token);
-        this.store(response);
+        // Sin token: falta escoger la agencia (3-dic); todavia no hay sesion.
+        if (response.token) {
+          localStorage.setItem(TOKEN_KEY, response.token);
+          this.store(response);
+        }
       }),
     );
   }

@@ -25,11 +25,19 @@ describe('AgencyService and UserService', () => {
   });
 
   it('edits a user with PUT /users/{id}', () => {
-    const body = { roleId: 2, agencyId: 4, active: false, password: null, idNumber: null };
+    const body = { username: 'ana', idNumber: null, firstName: null, secondName: null, lastName: null,
+      secondLastName: null, roleId: 2, agencyId: 4, active: false, password: null, allowedAgencyIds: [] };
     TestBed.inject(UserService).update(7, body).subscribe();
     const req = http.expectOne(`${API_BASE_URL}/users/7`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual(body);
     req.flush({});
+  });
+
+  it('deletes a user with DELETE /users/{id}', () => {
+    TestBed.inject(UserService).delete(7).subscribe();
+    const req = http.expectOne(`${API_BASE_URL}/users/7`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
   });
 });

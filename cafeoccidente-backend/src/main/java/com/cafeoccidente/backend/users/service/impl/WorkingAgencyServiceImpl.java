@@ -21,17 +21,23 @@ public class WorkingAgencyServiceImpl implements WorkingAgencyService {
     private final UserRepository userRepository;
     private final AgencyRepository agencyRepository;
     private final SecurityUtils securityUtils;
+    private final CurrentAgencyProvider currentAgencyProvider;
 
     public WorkingAgencyServiceImpl(
-            UserRepository userRepository, AgencyRepository agencyRepository, SecurityUtils securityUtils) {
+            UserRepository userRepository, AgencyRepository agencyRepository, SecurityUtils securityUtils,
+            CurrentAgencyProvider currentAgencyProvider) {
         this.userRepository = userRepository;
         this.agencyRepository = agencyRepository;
         this.securityUtils = securityUtils;
+        this.currentAgencyProvider = currentAgencyProvider;
     }
 
     @Override
     public MeResponse me() {
-        return toResponse(currentUser(), securityUtils.currentScreens());
+        // La agencia de la sesion: la escogida al iniciar sesion (3-dic) o, para el Administrador, la de su boton.
+        Agency agency = agencyRepository.findById(currentAgencyProvider.currentAgencyId())
+                .orElseThrow(() -> new ResourceNotFoundException("Agencia no encontrada"));
+        return toResponse(currentUser(), agency, securityUtils.currentScreens());
     }
 
     /** RN-05.1.2 y RN-05.1.5: queda como agencia de trabajo y se recuerda para el proximo inicio de sesion. */
@@ -45,7 +51,8 @@ public class WorkingAgencyServiceImpl implements WorkingAgencyService {
         }
         User user = currentUser();
         user.setLastAgency(agency);
-        return toResponse(userRepository.save(user), securityUtils.currentScreens());
+        User saved = userRepository.save(user);
+        return toResponse(saved, CurrentAgencyProvider.workingAgency(saved), securityUtils.currentScreens());
     }
 
     /** Cerrar sesion (M1, 2-dic): sube la version del token; los tokens del usuario ya emitidos dejan de valer (S6). */
@@ -62,8 +69,7 @@ public class WorkingAgencyServiceImpl implements WorkingAgencyService {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
     }
 
-    private static MeResponse toResponse(User user, Set<Screen> screens) {
-        Agency agency = CurrentAgencyProvider.workingAgency(user);
+    private static MeResponse toResponse(User user, Agency agency, Set<Screen> screens) {
         return new MeResponse(user.getUsername(), user.getRole().getName(), agency.getId(), agency.getName(),
                 screens.stream().sorted().toList());
     }

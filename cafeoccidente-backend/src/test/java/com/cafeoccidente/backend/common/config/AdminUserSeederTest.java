@@ -36,13 +36,16 @@ class AdminUserSeederTest {
         administrator.setName(Roles.ADMINISTRADOR);
         when(users.findByUsername("admin")).thenReturn(Optional.empty());
         when(roles.findByName(Roles.ADMINISTRADOR)).thenReturn(Optional.of(administrator));
-        when(agencies.findByActiveTrue()).thenReturn(List.of(new Agency()));
+        Agency agency = new Agency();
+        when(agencies.findByActiveTrue()).thenReturn(List.of(agency));
 
         seeder.run(null);
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(users).save(saved.capture());
         assertThat(saved.getValue().getRole().getName()).isEqualTo(Roles.ADMINISTRADOR);
+        // V38: como en Gestión de usuarios, su agencia queda también entre las permitidas.
+        assertThat(saved.getValue().getAllowedAgencies()).containsExactly(agency);
     }
 
     @Test

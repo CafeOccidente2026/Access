@@ -75,7 +75,7 @@ class SessionInvalidationIntegrationTest {
     }
 
     private void edit(long roleId, long agencyId, boolean active, String password) throws Exception {
-        String body = "{\"roleId\": " + roleId + ", \"agencyId\": " + agencyId + ", \"active\": " + active
+        String body = "{\"username\": \"" + ana.getUsername() + "\", \"roleId\": " + roleId + ", \"agencyId\": " + agencyId + ", \"active\": " + active
                 + ", \"password\": " + (password == null ? "null" : "\"" + password + "\"") + "}";
         mockMvc.perform(put("/api/users/" + ana.getId()).header("Authorization", adminToken)
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());

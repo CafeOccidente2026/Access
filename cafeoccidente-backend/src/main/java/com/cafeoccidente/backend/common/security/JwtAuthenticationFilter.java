@@ -35,7 +35,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);
             UserDetails userDetails = jwtService.isValid(token) && SecurityContextHolder.getContext().getAuthentication() == null
-                    ? findEnabledUser(jwtService.extractUsername(token), jwtService.extractTokenVersion(token))
+                    ? findEnabledUser(jwtService.extractUsername(token), jwtService.extractTokenVersion(token),
+                            jwtService.extractAgencyId(token))
                     : null;
             // Usuario borrado, desactivado o con la sesion cerrada (S6): el request sigue sin sesion (el login entra;
             // lo demas, 401).
@@ -53,12 +54,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * El usuario del token si sigue existiendo, activo y con la misma version de sesion (S6); si no, null y el token
      * deja de valer de inmediato.
      */
-    private UserDetails findEnabledUser(String username, Integer tokenVersion) {
+    private UserDetails findEnabledUser(String username, Integer tokenVersion, Long agencyId) {
         try {
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
             boolean sameSession = userDetails instanceof SecurityUser user && tokenVersion != null
                     && tokenVersion == user.getUser().getTokenVersion();
-            return userDetails.isEnabled() && sameSession ? userDetails : null;
+            // 3-dic: la agencia del token tiene que estar entre las permitidas; si no, la sesion no vale.
+            return userDetails.isEnabled() && sameSession ? ((SecurityUser) userDetails).withSessionAgency(agencyId) : null;
         } catch (UsernameNotFoundException ex) {
             return null;
         }

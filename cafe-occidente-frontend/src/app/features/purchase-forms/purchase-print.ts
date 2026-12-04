@@ -16,6 +16,8 @@ export interface PrintablePurchaseForm {
   readonly payment: WritableSignal<PurchasePayment | null>;
   readonly savedNoticeOpen: WritableSignal<boolean>;
   readonly errorMessage: WritableSignal<string | null>;
+  /** Simulador de compra: no se guarda ni se imprime. */
+  readonly simulation?: object | null;
   reset(): void;
 }
 
@@ -39,6 +41,9 @@ export interface PurchasePrint<T> {
  * formulario limpio, con la siguiente factura, para otra compra. El pago se toma antes de reiniciar.
  */
 export function saveAndPrint<T>(form: PrintablePurchaseForm, print: PurchasePrint<T>): void {
+  if (form.simulation) {
+    return;
+  }
   form.errorMessage.set(null);
   // El logo se pide mientras se guarda, no después: así la factura abre en cuanto vuelve la compra.
   let logo: Promise<string | null> = Promise.resolve(null);

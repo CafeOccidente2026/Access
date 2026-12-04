@@ -7,6 +7,8 @@ interface SellerForm {
   readonly model: Record<string, string>;
   readonly errorMessage: WritableSignal<string | null>;
   readonly messages: () => object | undefined;
+  /** Simulador de compra: el vendedor es opcional y no se pide el celular. */
+  readonly simulation?: object | null;
 }
 
 /**
@@ -15,7 +17,7 @@ interface SellerForm {
  * advanceFocus sigue con el primer campo pendiente. Si lo tiene, se sigue con next.
  */
 export function askCellphoneOr(host: HTMLElement, form: SellerForm, next: () => void): void {
-  if ((form.model['cellphone'] ?? '').trim() !== '') {
+  if (form.simulation || (form.model['cellphone'] ?? '').trim() !== '') {
     next();
     return;
   }

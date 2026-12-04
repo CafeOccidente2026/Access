@@ -9,5 +9,6 @@
   "showPasswordLabel": "Mostrar contraseña",
   "hidePasswordLabel": "Ocultar contraseña",
   "invalidCredentialsError": "Usuario o contraseña incorrectos",
-  "userDisabledError": "Su usuario está desactivado. Comuníquese con el Administrador."
+  "userDisabledError": "Su usuario está desactivado. Comuníquese con el Administrador.",
+  "agencyQuestion": "¿En qué agencia trabaja hoy?"
 }

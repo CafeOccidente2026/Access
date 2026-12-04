@@ -12,8 +12,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class CurrentAgencyProvider {
 
+    /** Fiel con varias agencias (3-dic): la que escogio al iniciar sesion. Los demas, como siempre. */
     public Long currentAgencyId() {
-        return workingAgency(currentUser()).getId();
+        SecurityUser user = currentUser();
+        return user.getSessionAgencyId() != null ? user.getSessionAgencyId() : workingAgency(user.getUser()).getId();
     }
 
     /**
@@ -26,10 +28,10 @@ public class CurrentAgencyProvider {
         return administrator && last != null && last.isActive() ? last : user.getAgency();
     }
 
-    private static User currentUser() {
+    private static SecurityUser currentUser() {
         Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         if (principal instanceof SecurityUser securityUser) {
-            return securityUser.getUser();
+            return securityUser;
         }
         throw new IllegalStateException("No hay un usuario autenticado en el contexto actual");
     }

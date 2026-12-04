@@ -10,6 +10,7 @@ export interface LoginContent {
   readonly hidePasswordLabel: string;
   readonly invalidCredentialsError: string;
   readonly userDisabledError: string;
+  readonly agencyQuestion: string;
 }
 
 export interface ShellContent {

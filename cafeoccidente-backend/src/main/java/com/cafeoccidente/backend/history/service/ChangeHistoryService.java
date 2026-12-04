@@ -14,7 +14,7 @@ public interface ChangeHistoryService {
     enum Entity { REGISTRO_CONTROL, ANUNCIO, USUARIO, AGENCIA, PERMISO, TERCERO, REMESA, COMPRA_ANUNCIADA, COMPRA, REMISION }
 
     /** Acciones que se registran (ck_historial_cambios_accion). */
-    enum Action { CREAR, MODIFICAR, REASIGNAR, ACTIVAR, DESACTIVAR, PUBLICAR, CONCEDER, RETIRAR, DESMARCAR, RESTAURAR, CORREGIR, ANULAR }
+    enum Action { CREAR, MODIFICAR, REASIGNAR, ACTIVAR, DESACTIVAR, PUBLICAR, CONCEDER, RETIRAR, DESMARCAR, RESTAURAR, CORREGIR, ANULAR, ELIMINAR }
 
     /**
      * Guarda solo los campos que cambiaron entre {@code before} y {@code after} (null en una creacion).

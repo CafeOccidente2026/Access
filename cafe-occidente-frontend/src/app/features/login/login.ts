@@ -5,10 +5,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 
+import { AgencyOption, LoginRequest } from '../../core/models/user.model';
 import { AuthService } from '../../core/services/auth.service';
 import { ContentService } from '../../core/services/content.service';
 import { NavigationService } from '../../core/services/navigation.service';
-import { AppButtonComponent, WindowShellComponent } from '../../shared/ui';
+import { AppButtonComponent, PasswordToggleComponent, WindowShellComponent } from '../../shared/ui';
 import { LoginContent, ShellContent } from './login.model';
 
 /** Orden de captura y de avance de foco al presionar Enter. */
@@ -18,7 +19,7 @@ const FOCUS_ORDER: readonly string[] = ['username', 'password'];
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, WindowShellComponent, AppButtonComponent],
+  imports: [CommonModule, FormsModule, WindowShellComponent, AppButtonComponent, PasswordToggleComponent],
   templateUrl: './login.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -42,6 +43,8 @@ export class LoginComponent {
   password = '';
   readonly showPassword = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  /** Fiel con varias agencias (3-dic): se pregunta en cada inicio de sesion en cual trabaja hoy. */
+  readonly agencyChoices = signal<readonly AgencyOption[]>([]);
 
   constructor() {
     // Foco en el campo Usuario apenas la pantalla termina de cargar su contenido.
@@ -77,19 +80,41 @@ export class LoginComponent {
   }
 
   onAccept(): void {
+    this.signIn({ username: this.username, password: this.password });
+  }
+
+  /** La agencia escogida: el login se repite con ella y el servidor revisa que le este permitida. */
+  chooseAgency(agencyId: number): void {
+    this.agencyChoices.set([]);
+    this.signIn({ username: this.username, password: this.password, agencyId });
+  }
+
+  /** Cancelar la pregunta: no entra a ninguna agencia y la clave se borra. */
+  cancelAgency(): void {
+    this.agencyChoices.set([]);
+    this.password = '';
+  }
+
+  private signIn(request: LoginRequest): void {
     this.errorMessage.set(null);
-    this.auth.login({ username: this.username, password: this.password }).subscribe({
+    this.auth.login(request).subscribe({
       // El rol ADMIN pasa por "Acceso Principal"; el resto de roles va directo a "Menu Principal".
-      next: () =>
+      next: (response) => {
+        if (!response.token) {
+          this.agencyChoices.set(response.agencies ?? []);
+          return;
+        }
         this.navigation.goTo(
           this.auth.isAdmin() ? this.page()?.form.successRoute : this.page()?.form.userSuccessRoute,
-        ),
+        );
+      },
       // El servidor marca con code USER_DISABLED al usuario desactivado que digito bien su contrasena, y con
       // LOGIN_LOCKED la espera por intentos fallidos (S4): ese mensaje dice cuanto falta.
       error: (error: unknown) => {
         const form = this.page()?.form;
         const code = error instanceof HttpErrorResponse ? error.error?.code : undefined;
-        if (code === 'LOGIN_LOCKED') {
+        // 403: la agencia escogida no le esta permitida (el servidor dice por que).
+        if (code === 'LOGIN_LOCKED' || (error instanceof HttpErrorResponse && error.status === 403 && error.error?.message)) {
           this.errorMessage.set((error as HttpErrorResponse).error.message);
           return;
         }

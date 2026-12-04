@@ -27,4 +27,17 @@ export interface UserManagementContent {
   readonly userSavedMessage: string;
   readonly unlockButton: string;
   readonly userUnlockedMessage: string;
+  readonly showPasswordLabel: string;
+  readonly hidePasswordLabel: string;
+  readonly editWarning: string;
+  readonly firstNameLabel: string;
+  readonly secondNameLabel: string;
+  readonly lastNameLabel: string;
+  readonly secondLastNameLabel: string;
+  readonly namesHint: string;
+  readonly deleteButton: string;
+  readonly deleteConfirm: string;
+  readonly deleteCancel: string;
+  readonly userDeletedMessage: string;
+  readonly allowedAgenciesLabel: string;
 }
