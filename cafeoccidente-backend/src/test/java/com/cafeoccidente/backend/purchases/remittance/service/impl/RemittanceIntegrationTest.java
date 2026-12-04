@@ -266,6 +266,20 @@ class RemittanceIntegrationTest {
         assertThat(remittanceOf(d)).isEqualTo(found.id());
     }
 
+    /** 4-dic: una remesa de Access no se desmarca (sus compras ya no vuelven a remisionar). */
+    @Test
+    void anAccessRemittanceIsNotUnmarked() {
+        Ref d = dryPurchase();
+        RemittanceResponse remittance = remit("RN", List.of(d));
+        jdbc.update("UPDATE remesas SET de_access = true WHERE id = ?", remittance.id());
+        signIn(Roles.ADMINISTRADOR);
+
+        assertThatThrownBy(() -> remittances.unmark(remittance.id())).isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining(remittance.number()).hasMessageContaining("Access");
+        assertThat(remittanceOf(d)).isEqualTo(remittance.id());
+        assertThat(remittances.findByNumber(remittance.number()).get(0).fromAccess()).isTrue();
+    }
+
     @Test
     void aPurchaseInARemittanceCannotBeAnnulled() {
         Ref d = dryPurchase();
