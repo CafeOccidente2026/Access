@@ -13,7 +13,11 @@
     "defectiveUnitPrice": "Precio Pasilla"
   },
   "rowSaveButton": "Guardar",
+  "applyAllLabel": "Aplicar todos",
+  "saveAllButton": "Guardar todos",
   "of": "de",
   "successMessage": "Anuncio actualizado",
+  "noChangesMessage": "No hubo cambios: no se publicó ningún anuncio.",
+  "incompleteRowMessage": "Falta el SobrePr Carga Esp o el Precio Pasilla de {type}.",
   "errorMessage": "No se pudo publicar el anuncio."
 }

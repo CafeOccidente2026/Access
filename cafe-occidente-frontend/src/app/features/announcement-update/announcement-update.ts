@@ -2,9 +2,8 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
 
-import { AnnouncementType, Fund } from '../../core/models/dry-coffee-purchase.model';
+import { AnnouncementType, AnnouncementTypeRequest, Fund } from '../../core/models/dry-coffee-purchase.model';
 import { AnnouncementService } from '../../core/services/announcement.service';
 import { NavigationService } from '../../core/services/navigation.service';
 import { ContentService } from '../../core/services/content.service';
@@ -14,6 +13,7 @@ import { formatTypedMoney, skipThousandsSeparator } from '../../shared/utils/liv
 import { changedByKeyboard } from '../../shared/utils/select-keys';
 import { AnnouncementUpdateContent, TypeRow } from './announcement-update.model';
 import { serverError } from '../../shared/utils/server-error';
+import { saveOnce } from '../../shared/utils/save-once';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog';
 
 type Field = 'fundId' | 'basePriceLoad';
@@ -59,6 +59,13 @@ export class AnnouncementUpdateComponent {
   readonly error = signal<string | null>(null);
   /** Hay un guardado en curso: los botones quedan deshabilitados y Enter no vuelve a enviar. */
   readonly saving = signal(false);
+
+  /** Las columnas de "Aplicar a todos", con el mismo ancho de sus casillas en cada fila. */
+  readonly applyAllColumns: readonly { readonly field: RowField; readonly width: string }[] = [
+    { field: 'basePriceLoad', width: 'w-32' },
+    { field: 'specialSurcharge', width: 'w-28' },
+    { field: 'defectiveUnitPrice', width: 'w-28' },
+  ];
 
   fundId: number | null = null;
   basePriceLoad = '';
@@ -122,13 +129,11 @@ export class AnnouncementUpdateComponent {
       return;
     }
     this.error.set(null);
-    this.saving.set(true);
-    this.announcementService
-      .publishAll({ fundId: this.fundId, basePriceLoad: price })
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
+    const request = { fundId: this.fundId, basePriceLoad: price };
+    saveOnce(this.saving, () => this.announcementService.publishAll(request), {
       // C6 (prueba del 11-nov, punto 1): con todos los tipos publicados, la pantalla se cierra tras el aviso.
-      next: () => this.done(() => this.navigation.goTo(CLOSE_ROUTE)),
+      // 3-dic: si ningun tipo cambio, se dice y la pantalla sigue abierta.
+      next: (published) => (published.length ? this.done(() => this.navigation.goTo(CLOSE_ROUTE)) : this.unchanged()),
       error: (err) => this.fail(err),
     });
   }
@@ -150,37 +155,70 @@ export class AnnouncementUpdateComponent {
   }
 
   /**
+   * 3-dic, "Aplicar todos": lo digitado una vez llena esa columna en los tipos que ya tienen precio (Pr Base mayor que
+   * 0); los vacíos o en 0 (CORR, TE...) se llenan a mano. Cada fila sigue editable.
+   */
+  applyAll(field: RowField, value: string, input?: HTMLInputElement): void {
+    const typed = validateWholeNumberField(value) ? value : formatTypedMoney(value, input);
+    this.rows.update((list) => list?.map((row) => ((amount(row.basePriceLoad) ?? 0) > 0 ? { ...row, [field]: typed } : row)) ?? null);
+  }
+
+  /** 3-dic, Guardar todos: una sola peticion con los tipos que cambiaron; sin cambios no se manda nada. */
+  saveAll(): void {
+    const changed = (this.rows() ?? []).filter((row) => row.basePriceLoad !== row.originalBasePriceLoad
+      || row.specialSurcharge !== row.originalSpecialSurcharge || row.defectiveUnitPrice !== row.originalDefectiveUnitPrice);
+    if (this.saving()) {
+      return;
+    }
+    if (!changed.length) {
+      this.unchanged();
+      return;
+    }
+    const requests = changed.map((row) => this.request(row));
+    const incomplete = changed.find((_, i) => !requests[i]);
+    if (incomplete) {
+      this.error.set(this.page()?.incompleteRowMessage.replace('{type}', incomplete.specialType) ?? null);
+      return;
+    }
+    this.publishRows(() => this.announcementService.publishTypes(requests as AnnouncementTypeRequest[]));
+  }
+
+  /**
    * RN-08.6: guarda solo ese tipo, con el precio modificado o, si no lo cambio, con el precio del dia
    * digitado arriba (o el vigente del tipo, que resuelve el servidor, si arriba no hay precio).
    */
   saveRow(row: TypeRow): void {
-    if (this.saving()) {
-      return;
+    const request = this.request(row);
+    if (request) {
+      this.publishRows(() => this.announcementService.publishType(request));
     }
+  }
+
+  /** El anuncio de una fila; null si falta el Fondo, el SobrePr o el Precio Pasilla. */
+  private request(row: TypeRow): AnnouncementTypeRequest | null {
     const surcharge = amount(row.specialSurcharge);
     const pasilla = amount(row.defectiveUnitPrice);
     if (this.fundId == null || surcharge == null || pasilla == null) {
-      return;
+      return null;
     }
     const price = row.basePriceLoad === row.originalBasePriceLoad ? amount(this.basePriceLoad) : amount(row.basePriceLoad);
+    return { fundId: this.fundId, specialType: row.specialType, basePriceLoad: price, specialSurcharge: surcharge, defectiveUnitPrice: pasilla };
+  }
+
+  /** Guarda filas del listado (una o varias) y lo recarga con los anuncios vigentes. */
+  private publishRows(send: () => ReturnType<AnnouncementService['publishTypes']>): void {
     this.error.set(null);
-    this.saving.set(true);
-    this.announcementService
-      .publishType({
-        fundId: this.fundId,
-        specialType: row.specialType,
-        basePriceLoad: price,
-        specialSurcharge: surcharge,
-        defectiveUnitPrice: pasilla,
-      })
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: () => {
+    saveOnce(this.saving, send, {
+      next: (published) => {
+        if (published.length) {
           this.done();
-          this.openList();
-        },
-        error: (err) => this.fail(err),
-      });
+        } else {
+          this.unchanged();
+        }
+        this.openList();
+      },
+      error: (err) => this.fail(err),
+    });
   }
 
   private isFilled(field: Field): boolean {
@@ -189,23 +227,32 @@ export class AnnouncementUpdateComponent {
 
   private toRow(type: AnnouncementType): TypeRow {
     const price = shown(type.basePriceLoad);
+    const surcharge = shown(type.specialSurcharge ?? 0);
+    const pasilla = shown(type.defectiveUnitPrice ?? 0);
     return {
       specialType: type.specialType,
       basePriceLoad: price,
-      specialSurcharge: shown(type.specialSurcharge ?? 0),
-      defectiveUnitPrice: shown(type.defectiveUnitPrice ?? 0),
+      specialSurcharge: surcharge,
+      defectiveUnitPrice: pasilla,
       originalBasePriceLoad: price,
+      originalSpecialSurcharge: surcharge,
+      originalDefectiveUnitPrice: pasilla,
     };
   }
 
   /** RN-08.7: "Anuncio actualizado" durante 3 segundos; luego, si se pide, sigue con "then". */
-  private done(then?: () => void): void {
+  private done(then?: () => void, text = this.page()?.successMessage): void {
     clearTimeout(this.messageTimeout);
-    this.message.set(this.page()?.successMessage ?? null);
+    this.message.set(text ?? null);
     this.messageTimeout = setTimeout(() => {
       this.message.set(null);
       then?.();
     }, SUCCESS_MESSAGE_DURATION_MS);
+  }
+
+  /** 3-dic: nada cambio frente al anuncio vigente, asi que no se publico ninguno. */
+  private unchanged(): void {
+    this.done(undefined, this.page()?.noChangesMessage);
   }
 
   private fail(err: unknown): void {
