@@ -63,9 +63,14 @@ def backup_dir(environ=None):
     return folder
 
 
-def dump(base, label, moment="antes"):
-    """pg_dump -Fc de la base (antes de cambiarla, por defecto); devuelve la ruta del respaldo."""
+def dump(base, label, moment="antes", environ=None):
+    """pg_dump -Fc de la base (antes de cambiarla, por defecto); devuelve la ruta del respaldo. Dentro de
+    carga_definitiva (RESPALDO_DE_LA_CARGA) no respalda: la carga ya lo hizo al inicio y lo hace al final."""
     import subprocess
+
+    environ = environ if environ is not None else os.environ
+    if environ.get("RESPALDO_DE_LA_CARGA"):
+        return f"omitido: la carga respaldo al inicio en {environ['RESPALDO_DE_LA_CARGA']}"
 
     target = backup_dir() / f"{base}_{moment}_{label}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.dump"
     with target.open("wb") as out:
