@@ -10,7 +10,7 @@ Por cada .accdb de la carpeta (en orden de nombre):
   5. compara el punto cargado contra su .accdb: filas, saldos por fondo y consecutivos (comparar_punto.py).
 Antes de empezar: comprueba la conexion, que la base esta en la ultima version de Flyway, que existe el Administrador,
 que ningun punto tiene ya compras, y que correcciones.csv no tiene nada PENDIENTE. Saca un respaldo antes y otro al
-final. Si un paso falla, se detiene y dice el punto, el paso y su log. Al final escribe el informe por punto y el tiempo.
+final (los pasos no sacan el suyo). Si un paso falla, se detiene y dice el punto, el paso y su log. Al final escribe el informe por punto y el tiempo.
 
 Conexion (variables de entorno de libpq, ver bd.py): PGHOST, PGPORT, PGUSER (el dueno del esquema, FLYWAY_USER),
 PGPASSWORD, PGSSLMODE=verify-full, PGSSLROOTCERT (CA de la base). ADMIN_USERNAME y ADMIN_PASSWORD: el Administrador de
@@ -132,9 +132,12 @@ def steps(accdb, folder, logs, corrections, base, api, ensayo=False, valid_on=No
     ]
 
 
-def run_step(command, log):
-    """Corre un paso: su salida va a la pantalla y a su log. Devuelve el codigo de salida."""
+def run_step(command, log, backup=None):
+    """Corre un paso: su salida va a la pantalla y a su log. Devuelve el codigo de salida. Con `backup` (el respaldo
+    del inicio) el paso no saca el suyo: un respaldo al inicio y otro al final, no cuatro por punto (4-dic)."""
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    if backup:
+        env["RESPALDO_DE_LA_CARGA"] = str(backup)
     with open(log, "w", encoding="utf-8") as out:
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                    encoding="utf-8", errors="replace", env=env, cwd=ROOT)
@@ -263,7 +266,7 @@ def main():
                                    args.vigente_al):
             print(f"  -- {step}")
             log = logs / f"{point}-{step.replace(' ', '_').replace('.', '')}.log"
-            code = run_step(command, log)
+            code = run_step(command, log, before)
             if code != 0:
                 elapsed = time.monotonic() - started
                 print(f"\nLA CARGA SE DETIENE en el punto {point}, paso «{step}» (codigo {code}). Log: {log}")
