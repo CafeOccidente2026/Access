@@ -161,6 +161,7 @@ class EndpointAuthorizationTest {
         add(ADMIN_OPS, "ACTUALIZAR_ANUNCIOS", get, "/api/announcements/history", "/api/announcements/history");
         add(ADMIN_OPS, "ACTUALIZAR_ANUNCIOS", get, "/api/announcements/types", "/api/announcements/types?fundId=1");
         add(ADMIN_OPS, "ACTUALIZAR_ANUNCIOS", post, "/api/announcements/types", "/api/announcements/types");
+        add(ADMIN_OPS, "ACTUALIZAR_ANUNCIOS", post, "/api/announcements/types/batch", "/api/announcements/types/batch");
         add(ALL, get, "/api/funds");
         add(ADMIN_USER, get, "/api/announcements/latest", "/api/announcements/latest?fundId=1&specialType=X");
         add(ADMIN, get, "/api/agencies");

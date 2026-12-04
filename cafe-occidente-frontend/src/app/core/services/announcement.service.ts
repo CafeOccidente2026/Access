@@ -32,9 +32,14 @@ export class AnnouncementService {
     return this.http.get<AnnouncementType[]>(`${API_BASE_URL}/announcements/types`, { params: { fundId } });
   }
 
-  /** RN-08.6: un anuncio nuevo solo para ese tipo. */
-  publishType(request: AnnouncementTypeRequest): Observable<Announcement> {
-    return this.http.post<Announcement>(`${API_BASE_URL}/announcements/types`, request);
+  /** RN-08.6: un anuncio nuevo solo para ese tipo; vacio si tenia los mismos valores (3-dic). */
+  publishType(request: AnnouncementTypeRequest): Observable<Announcement[]> {
+    return this.http.post<Announcement[]>(`${API_BASE_URL}/announcements/types`, request);
+  }
+
+  /** Guardar todos (3-dic): un anuncio por cada tipo que cambio, en una sola peticion. */
+  publishTypes(types: AnnouncementTypeRequest[]): Observable<Announcement[]> {
+    return this.http.post<Announcement[]>(`${API_BASE_URL}/announcements/types/batch`, { types });
   }
 
   createHusk(request: HuskAnnouncementRequest): Observable<Announcement> {
