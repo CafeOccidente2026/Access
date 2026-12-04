@@ -3,7 +3,7 @@ Check de bd.py (sin base ni Docker): python scripts/test_bd.py
 """
 from pathlib import Path
 
-from bd import backup_dir, remote, tool_command
+from bd import backup_dir, dump, remote, tool_command
 
 
 def check_local():
@@ -38,12 +38,19 @@ def check_backup_dir(tmp):
     assert backup_dir({"RESPALDOS_DIR": str(tmp)}) == tmp and tmp.is_dir()
 
 
+def check_step_backup_skipped():
+    # 4-dic: dentro de carga_definitiva cada paso no respalda; la carga ya lo hizo al inicio (y lo hace al final).
+    skipped = dump("b", "migrar_punto", environ={"RESPALDO_DE_LA_CARGA": "inicio.dump"})
+    assert "omitido" in skipped and "inicio.dump" in skipped
+
+
 def main():
     import tempfile
 
     check_local()
     check_remote()
     check_docker_host()
+    check_step_backup_skipped()
     with tempfile.TemporaryDirectory() as folder:
         check_backup_dir(Path(folder) / "respaldos")
     print("OK")

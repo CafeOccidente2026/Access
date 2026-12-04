@@ -92,6 +92,9 @@ def check_run_step_stops(tmp):
     log = tmp / "paso.log"
     code = run_step([sys.executable, "-c", "print('hola'); raise SystemExit(3)"], log)
     assert code == 3 and "hola" in log.read_text(encoding="utf-8")
+    # 4-dic: cada paso recibe el respaldo del inicio y no saca el suyo.
+    show = [sys.executable, "-c", "import os; print(os.environ.get('RESPALDO_DE_LA_CARGA'))"]
+    assert run_step(show, log, "inicio.dump") == 0 and "inicio.dump" in log.read_text(encoding="utf-8")
 
 
 def main():
