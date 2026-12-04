@@ -121,4 +121,8 @@ public class FuturePurchase {
 
     @Column(name = "creado_por_usuario_id", nullable = false)
     private Long createdByUserId;
+
+    /** La cargo la migracion desde Access (V39): Restaurar no la recalcula. */
+    @Column(name = "de_access", nullable = false, insertable = false, updatable = false)
+    private boolean fromAccess;
 }

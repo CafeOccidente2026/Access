@@ -49,6 +49,7 @@ public class RemittanceRepository {
 
     private static final String RESPONSE = "SELECT r.id, r.numero_remesa, f.codigo, r.especial_filtro,"
             + " r.cantidad_empaques, r.tipo_empaque, r.estado, r.creado_en, r.remision_id IS NOT NULL AS from_remission,"
+            + " r.de_access,"
             + " COALESCE(x.n, 0) AS purchases, COALESCE(x.kg, 0) AS kg FROM remesas r JOIN fondos f ON f.id = r.fondo_id"
             + " LEFT JOIN (SELECT remesa_id, count(*) AS n, sum(kilos_netos) AS kg FROM (SELECT remesa_id, kilos_netos"
             + " FROM compras_cafe_seco UNION ALL SELECT remesa_id, kilos_netos FROM compras_cafe_verde"
@@ -204,7 +205,8 @@ public class RemittanceRepository {
         return new RemittanceResponse(rs.getLong("id"), rs.getString("numero_remesa"), rs.getString("codigo"),
                 rs.getString("especial_filtro"), (Integer) rs.getObject("cantidad_empaques"),
                 rs.getString("tipo_empaque"), rs.getString("estado"), rs.getTimestamp("creado_en").toInstant(),
-                rs.getInt("purchases"), rs.getBigDecimal("kg"), rs.getBoolean("from_remission"));
+                rs.getInt("purchases"), rs.getBigDecimal("kg"), rs.getBoolean("from_remission"),
+                rs.getBoolean("de_access"));
     }
 
     /** Factura = [prefijo] & [factura], como Access. */

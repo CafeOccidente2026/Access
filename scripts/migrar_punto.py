@@ -1590,8 +1590,9 @@ def load_future_purchases(cur, agency_id, admin_user_id, today):
         cur.execute(
             "INSERT INTO compras_anunciadas (creado_en, agencia_id, numero_anuncio, fecha_anuncio, cedula, nombres,"
             " apellidos, tipo, direccion, especial, kilos, saldo, fecha_entrega, finca, municipio, vereda,"
-            " pr_alm_sana, pr_alm_defec, bonificacion, costos, pr_inc_calidad, pr_base_cps, creado_por_usuario_id)"
-            " SELECT %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s"
+            " pr_alm_sana, pr_alm_defec, bonificacion, costos, pr_inc_calidad, pr_base_cps, creado_por_usuario_id,"
+            " de_access) SELECT %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
+            " %s, true"
             " WHERE NOT EXISTS (SELECT 1 FROM compras_anunciadas WHERE agencia_id = %s AND numero_anuncio = %s"
             " AND cedula = %s)",
             (parse_timestamp(row["fecha_anuncio"]), agency_id, number, parse_date(row["fecha_anuncio"]),

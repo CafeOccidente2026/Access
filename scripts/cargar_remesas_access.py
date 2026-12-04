@@ -164,9 +164,9 @@ def load_sql(agency, plan):
         invoices = ",".join(map(str, r["facturas"]))
         statements.append(
             "CREATE TEMP TABLE nueva ON COMMIT DROP AS WITH ins AS (INSERT INTO remesas (agencia_id, fondo_id,"
-            " numero_remesa, estado, creado_por_usuario_id, creado_en, observacion) SELECT"
+            " numero_remesa, estado, creado_por_usuario_id, creado_en, observacion, de_access) SELECT"
             f" {agency}, f.id, '{number}', 'VIGENTE', u.id, '{r['fecha']}'::timestamp AT TIME ZONE 'America/Bogota',"
-            f" {repr(remittance_note(r)) if remittance_note(r) else 'NULL'}"
+            f" {repr(remittance_note(r)) if remittance_note(r) else 'NULL'}, true"
             f" FROM fondos f, usuarios u WHERE f.codigo = '{r['fondo']}' AND u.usuario = '{CREATOR}' RETURNING id)"
             " SELECT id FROM ins")
         for table in ("compras_cafe_seco", "compras_pasilla"):

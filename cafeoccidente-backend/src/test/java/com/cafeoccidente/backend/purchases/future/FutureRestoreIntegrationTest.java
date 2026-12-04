@@ -1,7 +1,9 @@
 package com.cafeoccidente.backend.purchases.future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.cafeoccidente.backend.common.exception.BusinessRuleException;
 import com.cafeoccidente.backend.common.security.Roles;
 import com.cafeoccidente.backend.common.security.SecurityUser;
 import com.cafeoccidente.backend.purchases.annulment.repository.AnnulmentModule;
@@ -182,5 +184,18 @@ class FutureRestoreIntegrationTest {
 
         assertThat(restore.restore("990003499")).isEmpty();
         assertThat(balance()).isEqualByComparingTo("100");
+    }
+
+    /** Una compra a futuro de Access no se restaura: el saldo saldria sin las entregas hechas en Access. */
+    @Test
+    void anAccessFuturePurchaseIsNotRestored() {
+        bill();
+        damageBalance();
+        jdbc.update("UPDATE compras_anunciadas SET de_access = true WHERE id = ?", future);
+
+        assertThatThrownBy(() -> restore.restore(SELLER)).isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("SDBU-779").hasMessageContaining("Access");
+        assertThat(balance()).isEqualByComparingTo("100");
+        assertThat(historyRows()).isZero();
     }
 }
