@@ -41,7 +41,7 @@ public interface AnnouncementService {
     List<AnnouncementResponse> publishTypes(AnnouncementTypesRequest request);
 
     /** "Actualizar Anuncio Pasilla": mismo fan-out que create(), Fondo RP y Especial PASILLA fijos. */
-    List<AnnouncementResponse> createHusk(HuskAnnouncementRequest request);
+    AnnouncementResponse createHusk(HuskAnnouncementRequest request);
 
     /** Historial de anuncios de la agencia del admin autenticado, mas reciente primero. */
     List<AnnouncementResponse> history();

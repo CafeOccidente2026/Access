@@ -306,21 +306,6 @@ class AnnouncementIntegrationTest {
     }
 
     @Test
-    void thePasillaAnnouncementWithTheSameValuesIsNotPublishedAgain() throws Exception {
-        String pasilla = "{\"basePriceLoad\": 1234567, \"pointPrice\": 9876}";
-        mockMvc.perform(post("/api/announcements/husk").header("Authorization", operations)
-                .contentType(MediaType.APPLICATION_JSON).content(pasilla)).andExpect(jsonPath("$.length()").value(1));
-        int before = maxNumber(1);
-
-        mockMvc.perform(post("/api/announcements/husk").header("Authorization", operations)
-                        .contentType(MediaType.APPLICATION_JSON).content(pasilla))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.length()").value(0));
-
-        assertThat(maxNumber(1)).isEqualTo(before);
-    }
-
-    @Test
     void d5TheObsoleteColumnsOfAnnouncementsAreGone() {
         List<String> columns = jdbc.queryForList(
                 "SELECT column_name FROM information_schema.columns WHERE table_name = 'anuncios'", String.class);

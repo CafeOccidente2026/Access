@@ -42,9 +42,8 @@ export class AnnouncementService {
     return this.http.post<Announcement[]>(`${API_BASE_URL}/announcements/types/batch`, { types });
   }
 
-  /** Vacio si tenia los mismos valores del anuncio vigente (3-dic). */
-  createHusk(request: HuskAnnouncementRequest): Observable<Announcement[]> {
-    return this.http.post<Announcement[]>(`${API_BASE_URL}/announcements/husk`, request);
+  createHusk(request: HuskAnnouncementRequest): Observable<Announcement> {
+    return this.http.post<Announcement>(`${API_BASE_URL}/announcements/husk`, request);
   }
 
   history(): Observable<Announcement[]> {

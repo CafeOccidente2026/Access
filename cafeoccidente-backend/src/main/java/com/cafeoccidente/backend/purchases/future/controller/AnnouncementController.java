@@ -75,7 +75,7 @@ public class AnnouncementController {
     @PostMapping("/husk")
     @PreAuthorize(Roles.ANNOUNCEMENTS)
     @ResponseStatus(HttpStatus.CREATED)
-    public List<AnnouncementResponse> createHusk(@Valid @RequestBody HuskAnnouncementRequest request) {
+    public AnnouncementResponse createHusk(@Valid @RequestBody HuskAnnouncementRequest request) {
         return announcementService.createHusk(request);
     }
 

@@ -237,14 +237,9 @@ public class AnnouncementServiceImpl implements AnnouncementService {
      */
     @Override
     @Transactional
-    public List<AnnouncementResponse> createHusk(HuskAnnouncementRequest request) {
-        Fund fund = lockedFund(fundRepository.findByCode(HUSK_FUND_CODE)
-                .orElseThrow(() -> new ResourceNotFoundException("Fondo RP no encontrado")).getId());
-        // 3-dic: con el mismo precio y Pr Punto del vigente no se publica otro.
-        if (current(fund, HUSK_SPECIAL_TYPE).filter(a -> same(a.getBasePriceLoad(), request.basePriceLoad())
-                && same(a.getPointPrice(), request.pointPrice())).isPresent()) {
-            return List.of();
-        }
+    public AnnouncementResponse createHusk(HuskAnnouncementRequest request) {
+        Fund fund = fundRepository.findByCode(HUSK_FUND_CODE)
+                .orElseThrow(() -> new ResourceNotFoundException("Fondo RP no encontrado"));
 
         Announcement master = new Announcement();
         master.setAnnouncementDate(LocalDate.now(clock));
@@ -254,7 +249,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
         master.setFund(fund);
         master.setSpecialType(HUSK_SPECIAL_TYPE);
         master.setActive(true);
-        return List.of(publish(master, fund));
+        return publish(master, fund);
     }
 
     private static Map<String, String> published(Announcement master, Fund fund) {

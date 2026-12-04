@@ -5,6 +5,5 @@
   "pointPriceLabel": "Pr Por Punto",
   "updateButton": "Actualizar",
   "successMessage": "Anuncio actualizado",
-  "noChangesMessage": "No hubo cambios: no se publicó ningún anuncio.",
   "errorMessage": "No se pudo publicar el anuncio de pasilla."
 }
