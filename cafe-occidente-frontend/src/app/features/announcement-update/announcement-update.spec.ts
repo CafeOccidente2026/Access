@@ -273,15 +273,16 @@ describe('AnnouncementUpdateComponent (HU-10, HU-11)', () => {
   const rowValues = (el: HTMLElement) =>
     Array.from(el.querySelectorAll('[data-testid="types"] tbody tr')).map((tr) => Array.from(tr.querySelectorAll('input')).map((i) => i.value));
 
-  it('Aplicar a todos: the value typed once fills that column in every row, and each row is still editable', () => {
+  it('Aplicar todos: fills that column only in the rows that already have a price; each row is still editable', () => {
     const { fixture, component, el } = openRows();
     const applyAll = el.querySelector('[data-testid="apply-all-defectiveUnitPrice"]') as HTMLInputElement;
-    expect(applyAll.labels?.[0]?.textContent?.trim()).toBe('Aplicar a todos: Precio Pasilla');
+    expect(applyAll.labels?.[0]?.textContent?.trim()).toBe('Aplicar todos: Precio Pasilla');
 
     applyAll.value = '7500';
     applyAll.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(rowValues(el).map((row) => row[2])).toEqual(['7.500', '7.500']);
+    // ILLY no tiene anuncio (sin precio): no se llena; se llena a mano si hace falta.
+    expect(rowValues(el).map((row) => row[2])).toEqual(['7.500', '0']);
     expect(rowValues(el).map((row) => row[1])).toEqual(['80.000', '0']); // las otras columnas no cambian
 
     const illyPasilla = el.querySelector('#type-pasilla-1') as HTMLInputElement;
@@ -292,16 +293,23 @@ describe('AnnouncementUpdateComponent (HU-10, HU-11)', () => {
     expect(component.rows()!.map((row) => row.defectiveUnitPrice)).toEqual(['7.500', '8.000']);
   });
 
+  it('Aplicar todos skips a row whose price is 0', () => {
+    const { component } = openRows();
+    component.rows.update((rows) => rows!.map((row) => (row.specialType === 'ILLY' ? { ...row, basePriceLoad: '0' } : row)));
+    component.applyAll('specialSurcharge', '90000');
+    expect(component.rows()!.map((row) => row.specialSurcharge)).toEqual(['90.000', '0']);
+  });
+
   it('Guardar todos sends in one request only the types that changed', () => {
     const { component } = openRows();
-    component.applyAll('defectiveUnitPrice', '6000'); // RN ya tenia 6.000: no cambia
+    component.applyAll('defectiveUnitPrice', '6000'); // RN ya tenia 6.000: no cambia; ILLY no tiene precio
     component.onRowInput(component.rows()![1], 'basePriceLoad', '1600000');
 
     component.saveAll();
 
     expect(service.publishTypes).toHaveBeenCalledTimes(1);
     expect(service.publishTypes).toHaveBeenCalledWith([
-      { fundId: 1, specialType: 'ILLY', basePriceLoad: 1600000, specialSurcharge: 0, defectiveUnitPrice: 6000 },
+      { fundId: 1, specialType: 'ILLY', basePriceLoad: 1600000, specialSurcharge: 0, defectiveUnitPrice: 0 },
     ]);
     expect(component.message()).toBe('Anuncio actualizado');
   });
