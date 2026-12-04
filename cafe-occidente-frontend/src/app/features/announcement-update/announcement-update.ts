@@ -154,10 +154,13 @@ export class AnnouncementUpdateComponent {
     row[field] = validateWholeNumberField(value) ? value : formatTypedMoney(value, input);
   }
 
-  /** 3-dic, "Aplicar a todos": lo digitado una vez llena esa columna en todos los tipos; cada fila sigue editable. */
+  /**
+   * 3-dic, "Aplicar todos": lo digitado una vez llena esa columna en los tipos que ya tienen precio (Pr Base mayor que
+   * 0); los vacíos o en 0 (CORR, TE...) se llenan a mano. Cada fila sigue editable.
+   */
   applyAll(field: RowField, value: string, input?: HTMLInputElement): void {
     const typed = validateWholeNumberField(value) ? value : formatTypedMoney(value, input);
-    this.rows.update((list) => list?.map((row) => ({ ...row, [field]: typed })) ?? null);
+    this.rows.update((list) => list?.map((row) => ((amount(row.basePriceLoad) ?? 0) > 0 ? { ...row, [field]: typed } : row)) ?? null);
   }
 
   /** 3-dic, Guardar todos: una sola peticion con los tipos que cambiaron; sin cambios no se manda nada. */
