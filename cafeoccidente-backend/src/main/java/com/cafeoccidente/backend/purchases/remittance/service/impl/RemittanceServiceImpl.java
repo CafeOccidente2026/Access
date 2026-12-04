@@ -85,6 +85,10 @@ public class RemittanceServiceImpl implements RemittanceService {
             throw new BusinessRuleException("La remesa " + remittance.number()
                     + " salió con una remisión; se deshace con Anular Remisión");
         }
+        if (remittance.fromAccess()) {
+            throw new BusinessRuleException("La remesa " + remittance.number() + " viene de Access: no se puede"
+                    + " desmarcar. Sus compras ya salieron del inventario en Access y no volverían a remisionarse.");
+        }
         if (!VIGENTE.equals(remittance.status())) {
             throw new BusinessRuleException("La remesa " + remittance.number() + " ya está desmarcada");
         }
