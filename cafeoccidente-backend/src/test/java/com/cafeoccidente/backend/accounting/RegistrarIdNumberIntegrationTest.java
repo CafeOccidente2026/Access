@@ -147,9 +147,8 @@ class RegistrarIdNumberIntegrationTest {
         assertThat(registrar("compras_pasilla", huskId)).isEqualTo("(vacia)");
         assertThat(registrar("compras_cafe_verde", greenId)).isEqualTo("(vacia)");
         assertThatThrownBy(accounting::generate).isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("Falta la cédula de quien registró:")
-                .hasMessageContaining("(usuario " + username + ")")
-                .hasMessageContaining("No se contabilizó nada.");
+                .hasMessage("No se contabilizaron las compras de: Buesaco 1 (3 compras): falta la cédula de quien registró"
+                        + " en 3 compras (usuario " + username + "; póngala en Usuarios).");
         for (String table : List.of("compras_cafe_seco", "compras_cafe_verde", "compras_pasilla")) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE NOT contab AND agencia_id = ?",
                     Integer.class, AGENCY)).as(table).isEqualTo(1);

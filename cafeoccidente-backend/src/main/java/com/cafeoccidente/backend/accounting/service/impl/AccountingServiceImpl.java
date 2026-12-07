@@ -20,6 +20,7 @@ import com.cafeoccidente.backend.accounting.repository.AccountingBatchRepository
 import com.cafeoccidente.backend.accounting.repository.AccountingPurchaseRepository;
 import com.cafeoccidente.backend.accounting.repository.AgencyAccountingCodeRepository;
 import com.cafeoccidente.backend.accounting.service.AccountingLinesBuilder;
+import com.cafeoccidente.backend.accounting.service.AccountingMissingData;
 import com.cafeoccidente.backend.accounting.service.AccountingService;
 import com.cafeoccidente.backend.accounting.service.AccountingWorkbookWriter;
 import com.cafeoccidente.backend.common.exception.BusinessRuleException;
@@ -31,14 +32,10 @@ import com.cafeoccidente.backend.history.service.ChangeHistoryService.Entity;
 import com.cafeoccidente.backend.purchases.shared.entity.Agency;
 import com.cafeoccidente.backend.purchases.shared.repository.AgencyRepository;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -48,7 +45,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountingServiceImpl implements AccountingService {
 
     static final String NOTHING_PENDING = "No hay compras nuevas por contabilizar";
-    private static final String NOTHING_DONE = " No se contabilizó nada.";
 
     private final AccountingPurchaseRepository purchases;
     private final AccountingAccountRepository accounts;
@@ -91,16 +87,17 @@ public class AccountingServiceImpl implements AccountingService {
                         allPending.stream().map(p -> p.purchase().agencyId()).collect(Collectors.toSet())).stream()
                 .filter(AgencyAccountingCode::isComplete)
                 .collect(Collectors.toMap(AgencyAccountingCode::getAgencyId, Function.identity()));
+        List<AccountingAccount> lineAccounts = accounts.findAll();
+        Set<String> types = lineAccounts.stream().map(a -> a.getFile() + "|" + a.getType()).collect(Collectors.toSet());
+        List<PendingPurchase> allValid = allPending.stream().filter(p -> !p.annulled()).toList();
+        Map<Long, List<String>> missing = AccountingMissingData.reasons(allValid, agencyCodes.keySet(), types);
+        String warning = AccountingMissingData.warning(missing, allValid);
         List<PendingPurchase> pending = allPending.stream()
-                .filter(p -> agencyCodes.containsKey(p.purchase().agencyId())).toList();
-        String warning = withoutCodesWarning(allPending.stream()
-                .filter(p -> !p.annulled() && !agencyCodes.containsKey(p.purchase().agencyId())).toList());
+                .filter(p -> !missing.containsKey(p.purchase().agencyId())).toList();
         List<PendingPurchase> valid = pending.stream().filter(p -> !p.annulled()).toList();
         if (valid.isEmpty()) {
             throw new BusinessRuleException(warning == null ? NOTHING_PENDING : warning);
         }
-        List<AccountingAccount> lineAccounts = accounts.findAll();
-        validate(valid, lineAccounts);
 
         List<AccountingPurchase> data = valid.stream().map(PendingPurchase::purchase).toList();
         List<AccountingLine> plano = AccountingLinesBuilder.build(AccountingFile.PLANO, data, lineAccounts, agencyCodes);
@@ -125,66 +122,6 @@ public class AccountingServiceImpl implements AccountingService {
         AccountingBatchResponse response = batches.findLatest().stream().filter(b -> b.id().equals(saved.getId()))
                 .findFirst().orElseThrow();
         return new AccountingGenerateResponse(response, warning);
-    }
-
-    /** "Buesaco 2 (3 compras), ..." de las agencias sin codigos completos; null si no hay. */
-    private static String withoutCodesWarning(List<PendingPurchase> skipped) {
-        if (skipped.isEmpty()) {
-            return null;
-        }
-        Map<String, Long> byAgency = skipped.stream()
-                .collect(Collectors.groupingBy(PendingPurchase::agencyName, TreeMap::new, Collectors.counting()));
-        String agencies = byAgency.entrySet().stream()
-                .map(e -> e.getKey() + " (" + e.getValue() + (e.getValue() == 1 ? " compra)" : " compras)"))
-                .collect(Collectors.joining(", "));
-        return "No se contabilizaron las compras de: " + agencies
-                + ": faltan sus códigos contables (Contabilizado, Códigos por agencia).";
-    }
-
-    /** Lo que falta en las agencias con codigos, en un solo aviso; con algo pendiente no se genera ni se marca nada. */
-    private static void validate(List<PendingPurchase> valid, List<AccountingAccount> lineAccounts) {
-        Set<String> withoutRegistrar = new LinkedHashSet<>();
-        Set<String> withoutPercentage = new TreeSet<>();
-        Set<String> withoutProduct = new LinkedHashSet<>();
-        Set<String> withoutAccounts = new TreeSet<>();
-        Set<String> types = lineAccounts.stream().map(a -> a.getFile() + "|" + a.getType()).collect(Collectors.toSet());
-        for (PendingPurchase p : valid) {
-            AccountingPurchase purchase = p.purchase();
-            String invoice = "factura " + purchase.invoiceNumber() + " de " + p.agencyName();
-            if (isBlank(purchase.registrarIdNumber())) {
-                withoutRegistrar.add(invoice + " (usuario " + p.registrarUsername() + ")");
-            }
-            if (purchase.withholding() != null && purchase.withholding().signum() != 0
-                    && (purchase.withholdingPercentage() == null || purchase.withholdingPercentage().signum() == 0)) {
-                withoutPercentage.add(p.agencyName());
-            }
-            if (isBlank(purchase.productCode())) {
-                withoutProduct.add(invoice);
-            }
-            for (AccountingFile file : AccountingFile.values()) {
-                if (!types.contains(file.name() + "|" + purchase.accountType())) {
-                    withoutAccounts.add(file.sheetName() + " " + purchase.accountType());
-                }
-            }
-        }
-        List<String> problems = new ArrayList<>();
-        add(problems, withoutRegistrar, "Falta la cédula de quien registró: %s (póngala en Usuarios).");
-        add(problems, withoutPercentage, "Falta el porcentaje de retención del Registro de Control de: %s.");
-        add(problems, withoutProduct, "Falta el producto de: %s.");
-        add(problems, withoutAccounts, "Faltan las cuentas de: %s (Contabilizado, Cuentas).");
-        if (!problems.isEmpty()) {
-            throw new BusinessRuleException(String.join(" ", problems) + NOTHING_DONE);
-        }
-    }
-
-    private static void add(List<String> problems, Set<String> items, String format) {
-        if (!items.isEmpty()) {
-            problems.add(String.format(format, String.join(", ", items)));
-        }
-    }
-
-    private static boolean isBlank(String text) {
-        return text == null || text.isBlank();
     }
 
     @Override
@@ -255,5 +192,9 @@ public class AccountingServiceImpl implements AccountingService {
         history.record(Entity.PARAMETRO_CONTABLE, agencyId, Action.MODIFICAR, agencyId, before,
                 AccountingMapper.snapshot(saved));
         return AccountingMapper.toResponse(agency, saved);
+    }
+
+    private static boolean isBlank(String text) {
+        return text == null || text.isBlank();
     }
 }
