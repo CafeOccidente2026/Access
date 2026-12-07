@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
+import com.cafeoccidente.backend.accounting.service.AccountingService;
 import com.cafeoccidente.backend.common.config.ClockConfig;
 import com.cafeoccidente.backend.common.config.CorsConfig;
 import com.cafeoccidente.backend.common.config.SecurityConfig;
@@ -167,6 +168,15 @@ class EndpointAuthorizationTest {
         add(ADMIN, get, "/api/agencies");
         // HU-09 (RF-07): crear agencias, solo el Administrador.
         add(ADMIN, post, "/api/agencies");
+        // RF-29 Contabilizado (7-dic): solo el Administrador.
+        add(ADMIN, get, "/api/accounting/summary");
+        add(ADMIN, post, "/api/accounting/batches");
+        add(ADMIN, get, "/api/accounting/batches");
+        add(ADMIN, get, "/api/accounting/batches/{id}/file", "/api/accounting/batches/1/file");
+        add(ADMIN, get, "/api/accounting/accounts");
+        add(ADMIN, put, "/api/accounting/accounts/{id}", "/api/accounting/accounts/1");
+        add(ADMIN, get, "/api/accounting/agency-codes");
+        add(ADMIN, put, "/api/accounting/agency-codes/{agencyId}", "/api/accounting/agency-codes/1");
         // 7-dic: prefijo del punto de la remision y del anuncio, solo el Administrador.
         add(ADMIN, put, "/api/agencies/{id}/point-prefix", "/api/agencies/1/point-prefix");
 
@@ -306,6 +316,7 @@ class EndpointAuthorizationTest {
     @MockitoBean private WorkingAgencyService workingAgencyService;
     @MockitoBean private AgencyRepository agencyRepository;
     @MockitoBean private AgencyService agencyService;
+    @MockitoBean private AccountingService accountingService;
     @MockitoBean private ChangeHistoryService changeHistoryService;
     @MockitoBean private AnnulmentLogService annulmentLogService;
     @MockitoBean private FundRepository fundRepository;
