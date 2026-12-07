@@ -1,0 +1,130 @@
+<app-access-window *ngIf="content() as p" [title]="p.windowTitle" closeRoute="/menu-principal">
+  <div class="flex flex-col gap-6 p-6 text-sm">
+    <h1 class="text-xl font-semibold text-slate-700">{{ p.heading }}</h1>
+
+    <section class="flex flex-col gap-2">
+      <h2 class="font-semibold text-slate-700">{{ p.summaryTitle }}</h2>
+      <table class="w-full border-collapse" data-testid="summary">
+        <thead>
+          <tr class="border-b border-slate-300 text-left text-slate-600">
+            <th *ngFor="let c of p.columns; let i = index" class="py-1 pr-3" [class.text-right]="i > 1">{{ c }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of summary()" class="border-b border-slate-100">
+            <td class="py-1 pr-3">{{ r.agencyName }}</td>
+            <td class="py-1 pr-3">{{ r.fundCode }}</td>
+            <td class="py-1 pr-3 text-right">{{ r.accountedCount }}</td>
+            <td class="py-1 pr-3 text-right">{{ money(r.accountedValue) }}</td>
+            <td class="py-1 pr-3 text-right font-semibold">{{ r.pendingCount }}</td>
+            <td class="py-1 pr-3 text-right font-semibold">{{ money(r.pendingValue) }}</td>
+          </tr>
+          <tr *ngIf="!summary().length"><td [attr.colspan]="p.columns.length" class="py-2 text-slate-500">{{ p.emptySummary }}</td></tr>
+        </tbody>
+        <tfoot *ngIf="summary().length">
+          <tr class="border-t border-slate-300 font-semibold">
+            <td class="py-1 pr-3" colspan="2">{{ p.totalLabel }}</td>
+            <td class="py-1 pr-3 text-right">{{ totals().accountedCount }}</td>
+            <td class="py-1 pr-3 text-right">{{ money(totals().accountedValue) }}</td>
+            <td class="py-1 pr-3 text-right">{{ totals().pendingCount }}</td>
+            <td class="py-1 pr-3 text-right">{{ money(totals().pendingValue) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+
+    <section class="flex flex-col gap-2">
+      <p class="text-slate-600">{{ p.generateHint }}</p>
+      <div class="flex items-center gap-3">
+        <app-button [label]="p.generateButton" variant="access" [disabled]="saving()" (pressed)="generate()"></app-button>
+        <span *ngIf="message() as m" data-testid="message" class="font-medium text-slate-700">{{ m }}</span>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-2">
+      <h2 class="font-semibold text-slate-700">{{ p.batchesTitle }}</h2>
+      <table class="w-full border-collapse">
+        <thead>
+          <tr class="border-b border-slate-300 text-left text-slate-600">
+            <th *ngFor="let c of p.batchColumns" class="py-1 pr-3">{{ c }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let b of batches()" class="border-b border-slate-100">
+            <td class="py-1 pr-3">{{ b.id }}</td>
+            <td class="py-1 pr-3">{{ date(b.createdAt) }}</td>
+            <td class="py-1 pr-3">{{ b.createdBy }}</td>
+            <td class="py-1 pr-3">{{ b.purchases }}</td>
+            <td class="py-1 pr-3">{{ b.planoLines }}</td>
+            <td class="py-1 pr-3">{{ b.dsLines }}</td>
+            <td class="py-1 pr-3"><app-button [label]="p.downloadButton" variant="access" [disabled]="saving()" (pressed)="download(b)"></app-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="flex flex-col gap-2">
+      <h2 class="font-semibold text-slate-700">{{ p.codesTitle }}</h2>
+      <div class="overflow-x-auto">
+        <table class="border-collapse">
+          <thead>
+            <tr class="border-b border-slate-300 text-left text-slate-600">
+              <th *ngFor="let c of p.codeColumns" class="py-1 pr-2">{{ c }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of codes()" class="border-b border-slate-100" [attr.data-agency]="c.agencyId">
+              <td class="py-1 pr-2 whitespace-nowrap">{{ c.agencyName }}</td>
+              <td class="py-1 pr-2"><input class="w-44 rounded border border-slate-300 px-1" [(ngModel)]="c.fileAgencyName" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.costCenter" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.subCostCenter" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-14 rounded border border-slate-300 px-1" [(ngModel)]="c.sellerCode" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.cityCode" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-20 rounded border border-slate-300 px-1" [(ngModel)]="c.warehouseCode" /></td>
+              <td class="py-1 pr-2"><input class="w-10 rounded border border-slate-300 px-1" maxlength="2" [(ngModel)]="c.voucherType" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.voucherCode" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.supportVoucherCode" /></td>
+              <td class="py-1 pr-2"><input class="w-28 rounded border border-slate-300 px-1" [(ngModel)]="c.sequenceSixAccount" /></td>
+              <td class="py-1 pr-2"><input class="w-36 rounded border border-slate-300 px-1" [(ngModel)]="c.sequenceSixDescription" /></td>
+              <td class="py-1 pr-2">{{ c.complete ? p.yes : p.no }}</td>
+              <td class="py-1 pr-2"><app-button [label]="p.saveButton" variant="access" [disabled]="saving()" (pressed)="saveCode(c)"></app-button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-2">
+      <h2 class="font-semibold text-slate-700">{{ p.accountsTitle }}</h2>
+      <table class="border-collapse">
+        <thead>
+          <tr class="border-b border-slate-300 text-left text-slate-600">
+            <th *ngFor="let c of p.accountColumns" class="py-1 pr-2">{{ c }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let a of accounts()" class="border-b border-slate-100">
+            <td class="py-1 pr-2">{{ a.file }}</td>
+            <td class="py-1 pr-2">{{ a.type }}</td>
+            <td class="py-1 pr-2">{{ a.sequence }}</td>
+            <td class="py-1 pr-2">
+              <select class="rounded border border-slate-300 px-1" [(ngModel)]="a.concept">
+                <option *ngFor="let k of ['VR_INVENTARIO', 'APORTE_SOCIO', 'DESCUENTO_COOP', 'RETEFUENTE', 'DESCUENTO_FRO', 'NETO_A_PAGAR', 'OTROS_DESCUENTOS']" [value]="k">{{ k }}</option>
+              </select>
+            </td>
+            <td class="py-1 pr-2"><input class="w-72 rounded border border-slate-300 px-1" [(ngModel)]="a.description" /></td>
+            <td class="py-1 pr-2"><input class="w-28 rounded border border-slate-300 px-1" [(ngModel)]="a.account" /></td>
+            <td class="py-1 pr-2">
+              <select class="rounded border border-slate-300 px-1" [(ngModel)]="a.debitCredit">
+                <option value="D">D</option>
+                <option value="C">C</option>
+              </select>
+            </td>
+            <td class="py-1 pr-2"><input class="w-20 rounded border border-slate-300 px-1" [(ngModel)]="a.paymentForm" /></td>
+            <td class="py-1 pr-2"><app-button [label]="p.saveButton" variant="access" [disabled]="saving()" (pressed)="saveAccount(a)"></app-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</app-access-window>
