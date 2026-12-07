@@ -38,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 class AccountingIntegrationTest {
 
     static final long EL_TAMBO = 4L;
+    static final long BUESACO = 1L;
 
     @Autowired
     private AccountingService service;
@@ -87,10 +88,15 @@ class AccountingIntegrationTest {
                 valid ? 243730 : 0, valid ? 60932 : 0, valid ? 11881814 : 0, creatorId, invoice, estado);
     }
 
-    /** Una agencia activa sin codigos contables (como Buesaco 2 en produccion). */
+    /** Una agencia activa sin codigos contables (como Buesaco 2 en produccion), con su Registro de Control. */
     static Long agencyWithoutCodes(JdbcTemplate jdbc) {
-        return jdbc.queryForObject("INSERT INTO agencias (nombre, activa) VALUES ('Prueba sin codigos', true) RETURNING id",
-                Long.class);
+        Long agency = jdbc.queryForObject("INSERT INTO agencias (nombre, activa) VALUES ('Prueba sin codigos', true)"
+                + " RETURNING id", Long.class);
+        String columns = jdbc.queryForObject("SELECT string_agg(column_name, ', ') FROM information_schema.columns"
+                + " WHERE table_name = 'registros_control' AND column_name NOT IN ('id', 'agencia_id')", String.class);
+        jdbc.update("INSERT INTO registros_control (" + columns + ", agencia_id) SELECT " + columns + ", ?"
+                + " FROM registros_control WHERE agencia_id = ? AND activo", agency, EL_TAMBO);
+        return agency;
     }
 
     private List<String> zipEntries(byte[] zip) throws IOException {
@@ -164,14 +170,59 @@ class AccountingIntegrationTest {
     }
 
     @Test
-    void aPurchaseWhoseRegistrarHasNoIdNumberIsReported() {
-        jdbc.update("UPDATE usuarios SET cedula = NULL WHERE id = ?", adminId);
-        newDryPurchase(jdbc, EL_TAMBO, 990006, "VALIDA", adminId);
-        String username = jdbc.queryForObject("SELECT usuario FROM usuarios WHERE id = ?", String.class, adminId);
+    void aPurchaseWhoseRegistrarHasNoIdNumberLeavesOutOnlyItsAgency() {
+        Long tambo = newDryPurchase(jdbc, EL_TAMBO, 990011, "VALIDA", adminId);
+        Long otherUser = jdbc.queryForObject("INSERT INTO usuarios (usuario, contrasena_hash, activo, rol_id, agencia_id)"
+                + " SELECT 'prueba_sin_cedula_bu', 'x', true, rol_id, ? FROM usuarios WHERE id = ? RETURNING id", Long.class,
+                BUESACO, adminId);
+        Long buesaco = newDryPurchase(jdbc, BUESACO, 990012, "VALIDA", otherUser);
+        Long buesacoOk = newDryPurchase(jdbc, BUESACO, 990013, "VALIDA", adminId);
 
-        assertThatThrownBy(service::generate).isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("Falta la cédula de quien registró: factura 990006 de El Tambo (usuario "
-                        + username + ")");
+        AccountingGenerateResponse result = service.generate();
+
+        assertThat(result.batch().purchases()).isEqualTo(1);
+        assertThat(result.warning()).isEqualTo("No se contabilizaron las compras de: Buesaco 1 (2 compras): falta la"
+                + " cédula de quien registró en 1 compra (usuario prueba_sin_cedula_bu; póngala en Usuarios).");
+        assertThat(contab(tambo, buesaco, buesacoOk)).containsExactly(true, false, false);
+    }
+
+    @Test
+    void anAgencyWithoutWithholdingPercentageStaysOutAndTheOthersAreAccounted() {
+        Long tambo = newDryPurchase(jdbc, EL_TAMBO, 990014, "VALIDA", adminId);
+        Long buesaco = newDryPurchase(jdbc, BUESACO, 990015, "VALIDA", adminId);
+        jdbc.update("UPDATE registros_control SET porcentaje_retencion = 0 WHERE agencia_id = ? AND activo", BUESACO);
+
+        AccountingGenerateResponse result = service.generate();
+
+        assertThat(result.warning()).isEqualTo("No se contabilizaron las compras de: Buesaco 1 (1 compra): falta el"
+                + " porcentaje de retención en su Registro de Control.");
+        assertThat(contab(tambo, buesaco)).containsExactly(true, false);
+    }
+
+    @Test
+    void theReasonsOfEachAgencyAddUpAndEachOneSaysHowManyPurchases() {
+        Long tambo = newDryPurchase(jdbc, EL_TAMBO, 990016, "VALIDA", adminId);
+        Long buesaco = newDryPurchase(jdbc, BUESACO, 990017, "VALIDA", adminId);
+        jdbc.update("UPDATE registros_control SET porcentaje_retencion = 0 WHERE agencia_id = ? AND activo", BUESACO);
+        Long agency = jdbc.queryForObject("INSERT INTO agencias (nombre, activa) VALUES ('Prueba sin nada', true)"
+                + " RETURNING id", Long.class);
+        Long without = newDryPurchase(jdbc, agency, 990018, "VALIDA", adminId);
+
+        AccountingGenerateResponse result = service.generate();
+
+        assertThat(result.warning()).isEqualTo("No se contabilizaron las compras de: Buesaco 1 (1 compra): falta el"
+                + " porcentaje de retención en su Registro de Control. Prueba sin nada (1 compra): faltan sus códigos"
+                + " contables (Contabilizado, Códigos por agencia); falta el porcentaje de retención en su Registro de"
+                + " Control.");
+        assertThat(contab(tambo, buesaco, without)).containsExactly(true, false, false);
+    }
+
+    private List<Boolean> contab(Long... ids) {
+        List<Boolean> result = new ArrayList<>();
+        for (Long id : ids) {
+            result.add(jdbc.queryForObject("SELECT contab FROM compras_cafe_seco WHERE id = ?", Boolean.class, id));
+        }
+        return result;
     }
 
     @Test
