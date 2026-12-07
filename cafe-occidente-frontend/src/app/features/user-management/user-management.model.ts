@@ -14,6 +14,11 @@ export interface UserManagementContent {
   readonly newAgencyLabel: string;
   readonly createAgencyButton: string;
   readonly agencyCreatedNotice: string;
+  readonly pointPrefixSectionTitle: string;
+  readonly pointPrefixLabel: string;
+  readonly noPointPrefix: string;
+  readonly savePointPrefixButton: string;
+  readonly pointPrefixSavedNotice: string;
   readonly errorMessage: string;
   readonly usersSectionTitle: string;
   readonly activeLabel: string;

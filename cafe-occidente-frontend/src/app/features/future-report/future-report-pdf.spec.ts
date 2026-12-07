@@ -11,7 +11,7 @@ const announcementText = content.announcementPdf as AnnouncementReportText;
 function purchase(over: Partial<PurchaseReportRow>): PurchaseReportRow {
   return {
     module: 'DRY', invoiceNumber: 43155, purchaseDate: '2026-05-09', agencyName: 'EL TAMBO', fundCode: 'LF', prefix: 'SDTA',
-    specialType: 'NESPRES', productCode: '0110001000007', productName: 'CAFÉ LFTO NESS - FTUSA', announcementNumber: 'SDTA-3443',
+    specialType: 'NESPRES', productCode: '0110001000007', productName: 'CAFÉ LFTO NESS - FTUSA', announcementNumber: 'TA3443',
     idNumber: '99286462', firstName: 'MARIA', lastName: 'PRUEBA', greenKg: null, netKg: 100, factor: 90, unitPrice: 19115,
     grossValue: 1911500, inventoryValue: 1911500, associateContribution: 0, cooperativeDiscount: 0, freightDiscount: 0,
     withholding: 0, otherDiscounts: 0, netToPay: 1911500, paymentMethod: 'EFECTIVO', status: 'VALIDA', announcementDate: '2026-05-09', ...over,
@@ -68,7 +68,7 @@ describe('Informe Anuncios a Futuro (HU-34)', () => {
 describe('Informe Saldo Anuncios (HU-35)', () => {
   function person(over: Partial<FutureBalanceRow>): FutureBalanceRow {
     return {
-      agencyName: 'EL TAMBO', announcementNumber: 'SDTA-3443', announcementDate: '2026-05-09', idNumber: '99286462',
+      agencyName: 'EL TAMBO', announcementNumber: 'TA3443', announcementDate: '2026-05-09', idNumber: '99286462',
       firstName: 'MARIA', lastName: 'PRUEBA', announcedKg: 1000, deliveredKg: 400, remainingKg: 600, healthyUnitPrice: 19115,
       bonus: 40, specialType: 'NESPRESSO - FTUSA', deliveryDate: '2026-06-01', ...over,
     };
@@ -85,7 +85,7 @@ describe('Informe Saldo Anuncios (HU-35)', () => {
   });
 
   it('RN-21.7.4: grouped by announcement with Sum and Suma total of K Anun, K Entr and Saldo Kg', () => {
-    expect(texts(body[1])[0]).toBe('Anuncio TA-3443');
+    expect(texts(body[1])[0]).toBe('Anuncio TA3443');
     const sumRow = texts(body[4]);
     const totalRow = texts(body[5]);
     expect([sumRow[0], sumRow[4], sumRow[5], sumRow[6]]).toEqual(['Sum', '1.500', '900', '600']);

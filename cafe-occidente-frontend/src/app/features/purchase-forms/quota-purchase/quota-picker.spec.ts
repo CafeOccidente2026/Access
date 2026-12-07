@@ -32,11 +32,11 @@ describe('QuotaPickerComponent', () => {
   }
 
   it('shows the RN-21.2.4 data of each announcement, with the agency of the session', () => {
-    const { picker } = setup([row('SDBU-12', 1500)]);
+    const { picker } = setup([row('BU12', 1500)]);
     const r = picker.list[0];
 
     expect(picker.columns).toHaveLength(13);
-    expect(picker.cell(r, 'announcement')).toBe('BU-12');
+    expect(picker.cell(r, 'announcement')).toBe('BU12');
     expect(picker.cell(r, 'agency')).toBe('Buesaco 1');
     expect(picker.cell(r, 'healthyUnitPrice')).toBe('8.901');
     expect(picker.cell(r, 'balance')).toBe('1.500');
@@ -44,7 +44,7 @@ describe('QuotaPickerComponent', () => {
   });
 
   it('prueba del 19-nov: con cupos muestra Kilos con Cupo (lo que descuenta el Saldo) antes del Saldo', () => {
-    const { picker } = setup([row('SDBU-12', 1500)]);
+    const { picker } = setup([row('BU12', 1500)]);
     picker.content = { ...picker.content, columns: { quotaKg: 'Kilos con Cupo' } };
 
     expect(picker.columns.slice(-3)).toEqual(['deliveredKg', 'quotaKg', 'balance']);
@@ -52,7 +52,7 @@ describe('QuotaPickerComponent', () => {
   });
 
   it('CA-2: a delivery within the balance closes the window with the chosen announcement', () => {
-    const { picker, picks } = setup([row('SDBU-12', 1500), row('SDBU-13', 300)]);
+    const { picker, picks } = setup([row('BU12', 1500), row('BU13', 300)]);
     picker.select(picker.list[1]);
     picker.delivery.set('300');
 
@@ -62,7 +62,7 @@ describe('QuotaPickerComponent', () => {
   });
 
   it('CA-3: a delivery over the balance is not accepted', () => {
-    const { picker, picks } = setup([row('SDBU-12', 1500)]);
+    const { picker, picks } = setup([row('BU12', 1500)]);
     picker.delivery.set('1500,01');
 
     picker.accept();
@@ -78,7 +78,7 @@ describe('QuotaPickerComponent', () => {
     picker.content = { title: '', columns: {}, deliveryLabel: 'Esta Entrega', overBalance: 'Supera el saldo',
       acceptLabel: 'Aceptar', cancelLabel: 'Cancelar' };
     picker.agency = '';
-    picker.rows = [row('SDBU-12', 100)];
+    picker.rows = [row('BU12', 100)];
     fixture.detectChanges();
     picker.delivery.set('200');
     picker.accept();
@@ -93,7 +93,7 @@ describe('QuotaPickerComponent', () => {
   });
 
   it('an empty delivery does nothing', () => {
-    const { picker, picks } = setup([row('SDBU-12', 1500)]);
+    const { picker, picks } = setup([row('BU12', 1500)]);
     picker.accept();
     expect(picks).toEqual([]);
     expect(picker.error()).toBeNull();

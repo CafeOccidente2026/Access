@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * HU-34 (Informe Anuncios a Futuro) y HU-35 (Informe Saldo Anuncios) sobre la semilla (agencia 1, prefijo SDBU).
- * Las compras se guardan con el servicio real contra una compra anunciada del anuncio SDBU-881. Transaccional.
+ * Las compras se guardan con el servicio real contra una compra anunciada del anuncio BU881. Transaccional.
  */
 @SpringBootTest
 @Transactional
@@ -83,9 +83,9 @@ class FutureReportsIntegrationTest {
                     + " telefono, tipo, asociacion) VALUES (?, 'PRUEBA', 'INFORME', ?, 'VEREDA', '3001112233', 'C', false)",
                     seller, AGENCY);
         }
-        future = future(SELLER, "SDBU-" + ANNOUNCEMENT, 5000, 5000);
-        future(OTHER, "SDBU-" + ANNOUNCEMENT, 800, 800);
-        future(OTHER, "SDBU-882", 700, 700);
+        future = future(SELLER, "BU" + ANNOUNCEMENT, 5000, 5000);
+        future(OTHER, "BU" + ANNOUNCEMENT, 800, 800);
+        future(OTHER, "BU882", 700, 700);
     }
 
     private Long future(String seller, String announcement, int kilos, int saldo) {
@@ -123,7 +123,7 @@ class FutureReportsIntegrationTest {
                 .containsExactly(valid.invoiceNumber(), annulled.invoiceNumber());
         assertThat(rows).allSatisfy(r -> {
             assertThat(r.module()).isEqualTo("DRY");
-            assertThat(r.announcementNumber()).isEqualTo("SDBU-" + ANNOUNCEMENT);
+            assertThat(r.announcementNumber()).isEqualTo("BU" + ANNOUNCEMENT);
             assertThat(r.announcementDate()).isEqualTo(today);
         });
         assertThat(rows.get(0).netKg()).isEqualByComparingTo(KG);
@@ -152,7 +152,7 @@ class FutureReportsIntegrationTest {
             assertThat(r.announcedKg()).isEqualByComparingTo("5000");
             assertThat(r.deliveredKg()).isEqualByComparingTo("1000");
             assertThat(r.remainingKg()).isEqualByComparingTo("4000");
-            assertThat(r.announcementNumber()).isEqualTo("SDBU-" + ANNOUNCEMENT);
+            assertThat(r.announcementNumber()).isEqualTo("BU" + ANNOUNCEMENT);
             assertThat(r.agencyName()).isNotBlank();
         });
         assertThat(rows.get(1).deliveredKg()).isZero();

@@ -18,4 +18,9 @@ export class AgencyService {
   create(name: string): Observable<Agency> {
     return this.http.post<Agency>(`${API_BASE_URL}/agencies`, { name });
   }
+
+  /** 7-dic: prefijo del punto de la remision y del anuncio. */
+  updatePointPrefix(id: number, pointPrefix: string): Observable<Agency> {
+    return this.http.put<Agency>(`${API_BASE_URL}/agencies/${id}/point-prefix`, { pointPrefix });
+  }
 }

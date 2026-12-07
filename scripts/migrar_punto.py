@@ -16,7 +16,8 @@ empaques, formas de pago, compras a futuro y consecutivos. Idempotente: no dupli
 - Con --desde se cargan igual las compras sin remesar, todos los anuncios, las compras a futuro vigentes y el
   Registro de Control, para que los saldos cuadren.
 - Compras a futuro: solo las de saldo > 0 y entrega no vencida; las vencidas se listan.
-- Anuncio de compras y compras a futuro con el prefijo del punto ("SDTA-3490"), como la web (decision del 18-nov).
+- Anuncio de compras y compras a futuro con el prefijo del punto ("TA3490"), como la web (decision del 18-nov; formato
+  del 7-dic). Si la agencia aun no tiene prefijo_punto, va solo el numero y corregir_anuncio_prefijo.py lo completa.
 - Cupos de anuncio (se revierte P8, 18-nov): solo los que tienen saldo al corte (cupo - kilos de las compras); sus
   compras entran aunque sean de antes de --desde. Los que no tienen saldo se listan.
 - Consecutivos de factura y remision: el siguiente de la web es el ultimo de Access + 1 (nunca se bajan). La
@@ -275,8 +276,14 @@ def check_corrections_used():
 
 
 def agency_prefix(cur, agency_id):
-    """Prefijo del Registro de Control activo de la agencia (SDTA), el mismo con que la web arma el anuncio."""
+    """Prefijo del Registro de Control activo de la agencia (SDTA), el de la factura."""
     cur.execute("SELECT prefijo FROM registros_control WHERE agencia_id = %s AND activo", (agency_id,))
+    return cur.fetchone()[0]
+
+
+def point_prefix(cur, agency_id):
+    """Prefijo del punto (TA) con que la web arma el anuncio (V40); None si la agencia aun no lo tiene."""
+    cur.execute("SELECT prefijo_punto FROM agencias WHERE id = %s", (agency_id,))
     return cur.fetchone()[0]
 
 
@@ -458,12 +465,13 @@ def quota_purchase(row, quota_announcements_kept):
 
 
 def announcement_number(prefix, number):
-    """Decision (a) del 18-nov: el anuncio como lo guarda la web, con el prefijo del punto ("SDTA-3490",
-    AnnouncementServiceImpl.toResponse). Uno que ya trae prefijo (segunda corrida) o vacio se deja igual."""
+    """Decision (a) del 18-nov, formato del 7-dic: el anuncio como lo guarda la web, prefijo del punto y numero sin
+    guion ("TA3490", Agency.announcementNumber). Sin prefijo todavia, solo el numero. Uno que ya trae prefijo (segunda
+    corrida) o vacio se deja igual."""
     text = (number or "").strip()
-    if not text or "-" in text:
+    if not text or not re.fullmatch(r"[\d.]+", text):
         return text
-    return f"{prefix}-{parse_int(text)}"
+    return f"{prefix or ''}{parse_int(text)}"
 
 
 def husk_purchase(row):
@@ -961,7 +969,7 @@ def load_purchases(cur, agency_id, admin_user_id, desde):
     cur.execute(" UNION ALL ".join(f"SELECT numero_factura FROM {t} WHERE agencia_id = %(a)s"
                                    for t in PURCHASE_TABLES), {"a": agency_id})
     existing_invoices = {r[0] for r in cur.fetchall()}
-    prefix = agency_prefix(cur, agency_id)
+    prefix = point_prefix(cur, agency_id)
 
     def common_values(row, invoice_number, grower):
         first_name, last_name, address, phone, grower_type = grower
@@ -1579,7 +1587,7 @@ def load_future_purchases(cur, agency_id, admin_user_id, today):
     cur.execute("SELECT identificacion, primer_nombre, primer_apellido, tipo, direccion FROM terceros"
                 " WHERE identificacion = ANY(%s)", ([s(r, "cedula") for r in load],))
     growers = {r[0]: r[1:] for r in cur.fetchall()}
-    prefix = agency_prefix(cur, agency_id)
+    prefix = point_prefix(cur, agency_id)
     inserted = 0
     for row in load:
         number = announcement_number(prefix, s(row, "anuncio"))

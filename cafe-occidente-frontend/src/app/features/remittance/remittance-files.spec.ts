@@ -16,7 +16,7 @@ const line = (over: Partial<RemittanceLine>): RemittanceLine => ({
 });
 
 const FILES: RemittanceFiles = {
-  number: 'SDXX-LF-0007',
+  number: 'XX0007',
   coffeeType: 'SECO',
   agencyName: 'PUNTO PRUEBA',
   generatedAt: '2026-10-06T09:19:28',
@@ -38,36 +38,46 @@ const byName = (name: string) => {
 const utc = (y: number, m: number, d: number, h = 0, mi = 0, s = 0) => new Date(Date.UTC(y, m - 1, d, h, mi, s));
 
 describe('remittanceWorkbooks (RF-12, como los archivos que recibe el area)', () => {
-  it('names the files with the remittance and the coffee type, stuck together; Genera Plano is <remittance>.csv', () => {
+  it('7-dic: names the four files <file><remittance><special>, stuck together', () => {
     expect(remittanceWorkbooks(FILES).map((b) => [b.fileName, b.sheet])).toEqual([
-      ['ParaOperacionesSDXX-LF-0007SECO.xlsx', 'ParaOperaciones'],
-      ['ParaOpenSDXX-LF-0007SECO.xlsx', 'ParaOpen'],
-      ['SDXX-LF-0007.csv', 'GeneraPlano'],
-      ['ParaAlmacafeSDXX-LF-0007SECO.xlsx', 'ParaAlmacafe'],
+      ['ParaOperacionesXX0007NESPRESSO - FTUSA.xlsx', 'ParaOperaciones'],
+      ['ParaOpenXX0007NESPRESSO - FTUSA.xlsx', 'ParaOpen'],
+      ['GeneraPlanoXX0007NESPRESSO - FTUSA.csv', 'GeneraPlano'],
+      ['ParaAlmacafeXX0007NESPRESSO - FTUSA.xlsx', 'ParaAlmacafe'],
     ]);
+  });
+
+  it('7-dic: drops only the characters Windows does not accept in a file name', () => {
+    const files = { ...FILES, lines: [line({ specialType: 'CAFE: "A/B" <C>|D?*\\' })] };
+    expect(remittanceWorkbooks(files)[1].fileName).toBe('ParaOpenXX0007CAFE AB CD.xlsx');
+  });
+
+  it('7-dic: a remittance with two specials names both', () => {
+    const files = { ...FILES, lines: [line({}), line({ specialType: 'RN' })] };
+    expect(remittanceWorkbooks(files)[2].fileName).toBe('GeneraPlanoXX0007NESPRESSO - FTUSA+RN.csv');
   });
 
   it('GeneraPlano: the 18 Access columns, PORC_AS = W_AlmSana / Muestra x 100 and the crossed price columns', () => {
     // Sin fila de encabezados (CSV del 24-nov): solo los datos, en el orden de las 18 columnas de Access.
-    const data = byName('SDXX-LF-0007.csv').data;
+    const data = byName('GeneraPlanoXX0007NESPRESSO - FTUSA.csv').data;
     expect(values(data[0])).toEqual([900100200, 300, 'KG', 900100200, 900100200, 'ANA MARIA PRUEBA UNO', '20260515',
       'SDXX1001', 94, 10000, 12000, 500, 73.6, 8, 2450000, 150000, 1113500, 3000000]);
     expect(data).toHaveLength(2);
   });
 
   it('ParaOpen: Remision first, Porcmerma and fechaOrigEntr = when the remittance was generated', () => {
-    const data = byName('ParaOpenSDXX-LF-0007SECO.xlsx').data;
+    const data = byName('ParaOpenXX0007NESPRESSO - FTUSA.xlsx').data;
     expect(values(data[0])).toEqual(['Remision', 'Cedula', 'cantidad', 'ZUND', 'CODFINCA', 'CEDULA_VEND', 'Nombre_Vend',
       'Fech', 'Factura', 'FACTOR', 'VrKgBase', 'PR_BASE_AS', 'SPR_NESPR', 'Porcmerma', 'PORC_AD', 'PR_BASE_TOT',
       'VrSprTtl', 'SPR_NESS_TOT', 'PR_TOTAL', 'fechaOrigEntr']);
     const first = data[1] as Cell[];
-    expect(values(first).slice(0, 19)).toEqual(['SDXX-LF-0007', 900100200, 300, 'KG', 900100200, 900100200,
+    expect(values(first).slice(0, 19)).toEqual(['XX0007', 900100200, 300, 'KG', 900100200, 900100200,
       'ANA MARIA PRUEBA UNO', '20260515', 'SDXX1001', 94, 10000, 12000, 500, 18.4, 8, 2450000, 150000, 1113500, 3000000]);
     expect(first[19]).toEqual({ value: utc(2026, 10, 6, 9, 19, 28), format: 'mm-dd-yy' });
   });
 
   it('ParaAlmacafe: Cedula, Nombre_Vend, cantidad and Factura (XLSX, as the area receives it)', () => {
-    const data = byName('ParaAlmacafeSDXX-LF-0007SECO.xlsx').data;
+    const data = byName('ParaAlmacafeXX0007NESPRESSO - FTUSA.xlsx').data;
     expect(data.map(values)).toEqual([
       ['Cedula', 'Nombre_Vend', 'cantidad', 'Factura'],
       [900100200, 'ANA MARIA PRUEBA UNO', 300, 'SDXX1001'],
@@ -76,11 +86,11 @@ describe('remittanceWorkbooks (RF-12, como los archivos que recibe el area)', ()
   });
 
   it('ParaOperaciones: KAS without /100, the sum row and FACTOR PONDERADO / VR KG PROM REMISION below', () => {
-    const data = byName('ParaOperacionesSDXX-LF-0007SECO.xlsx').data;
+    const data = byName('ParaOperacionesXX0007NESPRESSO - FTUSA.xlsx').data;
     expect(values(data[0])).toEqual(['Cedula', 'Nombre_Vend', 'Agencia', 'Remision', 'Fecha_Compra', 'Factura', 'Fondo',
       'cantidad', 'PORC_AS', 'KAS', 'PR_TOTAL', 'Especial']);
     const first = data[1] as Cell[];
-    expect(values(first)).toEqual([900100200, 'ANA MARIA PRUEBA UNO', 'PUNTO PRUEBA', 'SDXX-LF-0007',
+    expect(values(first)).toEqual([900100200, 'ANA MARIA PRUEBA UNO', 'PUNTO PRUEBA', 'XX0007',
       utc(2026, 5, 16, 7, 34, 20), 'SDXX1001', 'LF', 300, 94, 28200, 3000000, 'NESPRESSO - FTUSA']);
     expect(first[4]).toMatchObject({ format: 'mm-dd-yy' });
 

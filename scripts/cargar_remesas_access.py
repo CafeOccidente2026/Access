@@ -174,6 +174,9 @@ def load_sql(agency, plan):
                 f"UPDATE {table} p SET remesa_id = nueva.id FROM nueva WHERE p.agencia_id = {agency}"
                 f" AND p.numero_factura IN ({invoices}) AND p.remesa_id IS NULL")
         statements.append("DROP TABLE nueva")
+    # 7-dic: el prefijo del punto sale de sus remesas de Access, con la misma regla de V40; nunca se cambia uno puesto.
+    statements.append(f"UPDATE agencias SET prefijo_punto = prefijo_punto_de_access(id) WHERE id = {agency}"
+                      " AND prefijo_punto IS NULL")
     statements.append("COMMIT")
     return "; ".join(statements) + ";"
 

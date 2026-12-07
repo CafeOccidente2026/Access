@@ -84,7 +84,7 @@ class AnnouncementReportIntegrationTest {
                 + " direccion, telefono, tipo, asociacion) VALUES (?, 'LUIS', 'FIEL', 'ROSERO', ?, 'VEREDA', '3001112233', 'C',"
                 + " false)", TRUSTED, AGENCY);
         jdbc.update("UPDATE registros_control SET cedula_fiel = ? WHERE agencia_id = ? AND activo", TRUSTED, AGENCY);
-        prefix = jdbc.queryForObject("SELECT prefijo FROM registros_control WHERE agencia_id = ? AND activo", String.class, AGENCY);
+        prefix = jdbc.queryForObject("SELECT prefijo_punto FROM agencias WHERE id = ?", String.class, AGENCY);
     }
 
     @AfterEach
@@ -104,7 +104,7 @@ class AnnouncementReportIntegrationTest {
     /** Pasa la compra a otro anuncio y fecha, como si se hubiera hecho ese dia. */
     private void move(Long id, int announcement, LocalDate date) {
         jdbc.update("UPDATE compras_cafe_seco SET numero_anuncio = ?, fecha_compra = ?, fecha_anuncio = ? WHERE id = ?",
-                prefix + "-" + announcement, date, date, id);
+                prefix + announcement, date, date, id);
     }
 
     @Test
@@ -116,7 +116,7 @@ class AnnouncementReportIntegrationTest {
 
         List<PurchaseReportRow> rows = reports.announcement(990001, null, null);
 
-        assertThat(rows).hasSize(2).allSatisfy(r -> assertThat(r.announcementNumber()).isEqualTo(prefix + "-990001"));
+        assertThat(rows).hasSize(2).allSatisfy(r -> assertThat(r.announcementNumber()).isEqualTo(prefix + "990001"));
         assertThat(rows).extracting(PurchaseReportRow::purchaseDate).contains(today.minusDays(40), today);
         assertThat(reports.announcement(990001, today, today)).hasSize(1);
     }
@@ -128,7 +128,7 @@ class AnnouncementReportIntegrationTest {
         move(buy(), 990003, today.minusDays(3));
 
         assertThat(reports.announcement(null, today, today)).extracting(PurchaseReportRow::announcementNumber)
-                .containsExactlyInAnyOrder(prefix + "-990001", prefix + "-990002");
+                .containsExactlyInAnyOrder(prefix + "990001", prefix + "990002");
     }
 
     @Test

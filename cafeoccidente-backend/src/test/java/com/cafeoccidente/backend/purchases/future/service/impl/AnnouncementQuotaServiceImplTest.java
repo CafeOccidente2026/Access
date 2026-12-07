@@ -9,8 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cafeoccidente.backend.common.exception.BusinessRuleException;
-import com.cafeoccidente.backend.controlrecord.entity.ControlRecord;
-import com.cafeoccidente.backend.controlrecord.service.ControlRecordService;
 import com.cafeoccidente.backend.purchases.drycoffee.repository.DryCoffeePurchaseRepository;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementQuotaRequest;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementQuotaResponse;
@@ -36,22 +34,16 @@ class AnnouncementQuotaServiceImplTest {
     private final AgencyAnnouncementNumberRepository agencyAnnouncementNumberRepository =
             mock(AgencyAnnouncementNumberRepository.class);
     private final DryCoffeePurchaseRepository dryCoffeePurchaseRepository = mock(DryCoffeePurchaseRepository.class);
-    private final ControlRecordService controlRecordService = mock(ControlRecordService.class);
     private final AnnouncementService announcementService = mock(AnnouncementService.class);
 
     private final AnnouncementQuotaServiceImpl service = new AnnouncementQuotaServiceImpl(
             announcementQuotaRepository, agencyAnnouncementNumberRepository, dryCoffeePurchaseRepository,
-            controlRecordService, announcementService);
-
-    private ControlRecord controlRecord() {
-        ControlRecord cr = new ControlRecord();
-        cr.setPrefix("SDBU");
-        return cr;
-    }
+            announcementService);
 
     private AgencyAnnouncementNumber numbering(int number, String specialType) {
         Agency agency = new Agency();
         agency.setId(1L);
+        agency.setPointPrefix("BU");
         Announcement master = new Announcement();
         master.setSpecialType(specialType);
         AgencyAnnouncementNumber numbering = new AgencyAnnouncementNumber();
@@ -82,46 +74,43 @@ class AnnouncementQuotaServiceImplTest {
         when(agencyAnnouncementNumberRepository.findByAgencyIdAndAnnouncementNumber(1L, numbering.getAnnouncementNumber()))
                 .thenReturn(Optional.of(numbering));
         when(announcementQuotaRepository.findByAgencyAnnouncementNumberId(numbering.getId())).thenReturn(quota);
-        when(controlRecordService.getActive(1L)).thenReturn(controlRecord());
-        // Busca por el numero de MUESTRA (prefijo + numero), no por el id interno.
+        // Busca por el numero de MUESTRA (prefijo del punto + numero), no por el id interno.
         when(dryCoffeePurchaseRepository.sumQuotaNetKgByAgencyAndAnnouncementNumber(
-                1L, "SDBU-" + numbering.getAnnouncementNumber())).thenReturn(new BigDecimal(quotaKg));
+                1L, "BU" + numbering.getAnnouncementNumber())).thenReturn(new BigDecimal(quotaKg));
         when(dryCoffeePurchaseRepository.sumValidNetKgByAgencyAndAnnouncementNumber(1L,
-                "SDBU-" + numbering.getAnnouncementNumber(), numbering.getMasterAnnouncement().getSpecialType()))
+                "BU" + numbering.getAnnouncementNumber(), numbering.getMasterAnnouncement().getSpecialType()))
                 .thenReturn(new BigDecimal("900.00"));
         when(announcementQuotaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
     void ca1ListsOnlyAnnouncementsWithoutQuotaAndNeitherGreenNorHusk() {
-        when(controlRecordService.getActive(1L)).thenReturn(controlRecord());
         when(announcementService.history()).thenReturn(List.of(
-                announcement("SDBU-40", "RN"),
-                announcement("SDBU-39", "NESPRESSO - FTUSA"),
-                announcement("SDBU-38", "CV"),
-                announcement("SDBU-37", "PASILLA")));
+                announcement("BU40", "RN"),
+                announcement("BU39", "NESPRESSO - FTUSA"),
+                announcement("BU38", "CV"),
+                announcement("BU37", "PASILLA")));
         when(announcementQuotaRepository.findByAgencyAnnouncementNumberAgencyId(1L))
                 .thenReturn(List.of(quota(numbering(39, "NESPRESSO - FTUSA"), "500")));
         when(dryCoffeePurchaseRepository.sumQuotaNetKgByAnnouncementNumber(1L))
-                .thenReturn(List.<Object[]>of(new Object[] {"SDBU-39", new BigDecimal("80")}));
+                .thenReturn(List.<Object[]>of(new Object[] {"BU39", new BigDecimal("80")}));
 
         List<QuotaCandidateResponse> candidates = service.available(1L);
 
-        assertThat(candidates).extracting(c -> c.announcement().announcementNumber()).containsExactly("SDBU-40");
+        assertThat(candidates).extracting(c -> c.announcement().announcementNumber()).containsExactly("BU40");
     }
 
     @Test
     void ca2KilosEntregadosIsEveryValidPurchaseOfTheAnnouncementAndSpecialAndKilosConCupoOnlyTheQuotaOnes() {
-        when(controlRecordService.getActive(1L)).thenReturn(controlRecord());
         when(announcementService.history()).thenReturn(List.of(
-                announcement("SDBU-40", "RN"), announcement("SDBU-41", "REGIONAL NARIÑO 4C")));
+                announcement("BU40", "RN"), announcement("BU41", "REGIONAL NARIÑO 4C")));
         when(announcementQuotaRepository.findByAgencyAnnouncementNumberAgencyId(1L)).thenReturn(List.of());
         when(dryCoffeePurchaseRepository.sumQuotaNetKgByAnnouncementNumber(1L))
-                .thenReturn(List.<Object[]>of(new Object[] {"SDBU-40", new BigDecimal("20")}));
+                .thenReturn(List.<Object[]>of(new Object[] {"BU40", new BigDecimal("20")}));
         // Prueba del 19-nov: el mismo numero con otro especial no cuenta.
         when(dryCoffeePurchaseRepository.sumValidNetKgByAnnouncementNumber(1L)).thenReturn(List.<Object[]>of(
-                new Object[] {"SDBU-40", "RN", new BigDecimal("150.50")},
-                new Object[] {"SDBU-41", "RN", new BigDecimal("75")}));
+                new Object[] {"BU40", "RN", new BigDecimal("150.50")},
+                new Object[] {"BU41", "RN", new BigDecimal("75")}));
 
         List<QuotaCandidateResponse> candidates = service.available(1L);
 
@@ -134,18 +123,17 @@ class AnnouncementQuotaServiceImplTest {
     /** C6 (prueba del 11-nov, punto 12): solo el ultimo anuncio de cada tipo; los viejos ya no se mezclan. */
     @Test
     void c6ListsOnlyTheLatestAnnouncementOfEachTypeWithoutQuota() {
-        when(controlRecordService.getActive(1L)).thenReturn(controlRecord());
         when(announcementService.history()).thenReturn(List.of(
-                announcement("SDBU-50", "RN"),
-                announcement("SDBU-49", "NESPRESSO - FTUSA"),
-                announcement("SDBU-48", "RN"),
-                announcement("SDBU-47", "NESPRESSO - FTUSA")));
+                announcement("BU50", "RN"),
+                announcement("BU49", "NESPRESSO - FTUSA"),
+                announcement("BU48", "RN"),
+                announcement("BU47", "NESPRESSO - FTUSA")));
         // El ultimo NESPRESSO ya tiene cupo: de ese tipo no sale ninguno (tampoco el viejo).
         when(announcementQuotaRepository.findByAgencyAnnouncementNumberAgencyId(1L))
                 .thenReturn(List.of(quota(numbering(49, "NESPRESSO - FTUSA"), "500")));
         when(dryCoffeePurchaseRepository.sumQuotaNetKgByAnnouncementNumber(1L)).thenReturn(List.of());
 
-        assertThat(service.available(1L)).extracting(c -> c.announcement().announcementNumber()).containsExactly("SDBU-50");
+        assertThat(service.available(1L)).extracting(c -> c.announcement().announcementNumber()).containsExactly("BU50");
     }
 
     @Test
@@ -159,7 +147,7 @@ class AnnouncementQuotaServiceImplTest {
         assertThat(response.quotaKg()).isEqualByComparingTo("200.00");
         assertThat(response.balance()).isEqualByComparingTo("376.70");
         // R4 (17-nov): con el prefijo del punto, para que Restaurar Anuncios con Cupos lo muestre como las demas.
-        assertThat(response.displayNumber()).isEqualTo("SDBU-32");
+        assertThat(response.displayNumber()).isEqualTo("BU32");
     }
 
     @Test

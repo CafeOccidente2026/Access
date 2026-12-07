@@ -52,20 +52,17 @@ export function formatThousands(digits: string): string {
 const isDigit = (c: string) => c >= '0' && c <= '9';
 const isWordChar = (c: string) => isDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '_';
 
-/** "SDTA-3500" -> "3500": el Anuncio se guarda y numera con prefijo por agencia, pero en
- *  pantalla se muestra solo el numero. */
+/** "YA4556" -> "4556": el consecutivo del anuncio, sin el prefijo del punto (para pedirlo al servidor). */
 export function stripAnnouncementPrefix(value: string): string {
-  const idx = value.lastIndexOf('-');
-  return idx === -1 ? value : value.slice(idx + 1);
+  return value.replace(/\D/g, '');
 }
 
 /**
- * R4 (17-nov): el anuncio se muestra con el identificador del punto, "SDTA-3738" -> "TA-3738". "SD" es de los
- * documentos soporte (lo da la resolucion DIAN), no del anuncio. Se guarda igual; solo cambia lo que se ve.
+ * 7-dic: el anuncio se ve como lo guarda el servidor, prefijo del punto y numero sin guion (YA4556), igual que la
+ * remision. Reemplaza R4 (17-nov, "TA-3738").
  */
 export function announcementDisplay(value: string | null | undefined): string {
-  const text = value ?? '';
-  return /^SD[^-]*-/.test(text) ? text.slice(2) : text;
+  return value ?? '';
 }
 
 /** Valida un campo numerico entero sin decimales (precios de anuncio: Pr Base Carga, SobrePr,

@@ -2,11 +2,11 @@ package com.cafeoccidente.backend.purchases.report.service.impl;
 
 import com.cafeoccidente.backend.common.exception.BusinessRuleException;
 import com.cafeoccidente.backend.common.security.CurrentAgencyProvider;
-import com.cafeoccidente.backend.controlrecord.service.ControlRecordService;
 import com.cafeoccidente.backend.purchases.report.dto.FutureBalanceRow;
 import com.cafeoccidente.backend.purchases.report.dto.PurchaseReportRow;
 import com.cafeoccidente.backend.purchases.report.repository.PurchaseReportRepository;
 import com.cafeoccidente.backend.purchases.report.service.PurchaseReportService;
+import com.cafeoccidente.backend.purchases.shared.repository.AgencyRepository;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -20,13 +20,13 @@ public class PurchaseReportServiceImpl implements PurchaseReportService {
 
     private final PurchaseReportRepository repository;
     private final CurrentAgencyProvider currentAgencyProvider;
-    private final ControlRecordService controlRecordService;
+    private final AgencyRepository agencyRepository;
 
     public PurchaseReportServiceImpl(PurchaseReportRepository repository, CurrentAgencyProvider currentAgencyProvider,
-            ControlRecordService controlRecordService) {
+            AgencyRepository agencyRepository) {
         this.repository = repository;
         this.currentAgencyProvider = currentAgencyProvider;
-        this.controlRecordService = controlRecordService;
+        this.agencyRepository = agencyRepository;
     }
 
     @Override
@@ -63,8 +63,8 @@ public class PurchaseReportServiceImpl implements PurchaseReportService {
         return repository.futureBalance(agencyId, displayNumber(agencyId, announcementNumber));
     }
 
-    /** Las compras guardan el anuncio como "PREFIJO-numero"; el usuario digita solo el numero, como en Access. */
+    /** Las compras guardan el anuncio con el prefijo del punto (YA4556); el usuario digita solo el numero. */
     private String displayNumber(Long agencyId, int announcementNumber) {
-        return controlRecordService.getActive(agencyId).getPrefix() + "-" + announcementNumber;
+        return agencyRepository.findById(agencyId).orElseThrow().announcementNumber(announcementNumber);
     }
 }

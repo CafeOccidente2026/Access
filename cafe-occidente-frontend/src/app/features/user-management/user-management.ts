@@ -107,6 +107,9 @@ export class UserManagementComponent {
   newAgencyName = '';
   readonly agencyNotice = signal<string | null>(null);
   readonly agencyError = signal<string | null>(null);
+  /** 7-dic: agencia y prefijo del punto que el Administrador edita. */
+  prefixAgencyId: number | null = null;
+  pointPrefix = '';
 
   constructor() {
     this.roleService.list().subscribe((roles) => this.roles.set(roles));
@@ -172,6 +175,29 @@ export class UserManagementComponent {
         this.agencyId = agency.id;
         this.newAgencyName = '';
         this.agencyNotice.set(this.page()?.agencyCreatedNotice ?? null);
+      },
+      error: (err: HttpErrorResponse) => this.agencyError.set(apiError(err) ?? this.page()?.errorMessage ?? null),
+    });
+  }
+
+  /** Al elegir la agencia se ve su prefijo actual para cambiarlo. */
+  choosePrefixAgency(id: number | null): void {
+    this.prefixAgencyId = id;
+    this.pointPrefix = this.agencies().find((a) => a.id === id)?.pointPrefix ?? '';
+  }
+
+  savePointPrefix(): void {
+    const id = this.prefixAgencyId;
+    if (id == null || !this.pointPrefix.trim()) {
+      return;
+    }
+    this.agencyNotice.set(null);
+    this.agencyError.set(null);
+    saveOnce(this.saving, () => this.agencyService.updatePointPrefix(id, this.pointPrefix), {
+      next: (agency) => {
+        this.agencies.update((list) => list.map((a) => (a.id === agency.id ? agency : a)));
+        this.pointPrefix = agency.pointPrefix ?? '';
+        this.agencyNotice.set(this.page()?.pointPrefixSavedNotice ?? null);
       },
       error: (err: HttpErrorResponse) => this.agencyError.set(apiError(err) ?? this.page()?.errorMessage ?? null),
     });

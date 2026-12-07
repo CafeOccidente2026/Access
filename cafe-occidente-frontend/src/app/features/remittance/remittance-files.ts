@@ -98,16 +98,18 @@ function operationsTotals(lastLineRow: number): Cell[][] {
 }
 
 /**
- * Nombres del 24-nov: el archivo + la remision + el tipo de cafe, pegados (ParaOperacionesSDTA-970SECO.xlsx). Genera
- * Plano va en CSV con solo el numero de la remision (SDTA-970.csv), sin encabezados.
+ * Nombres del 7-dic: el archivo + la remision + el especial, pegados (ParaOpenYA0611NESPRESSO - FTUSA.xlsx), los
+ * cuatro igual; Genera Plano va en CSV sin encabezados. Con dos especiales van los dos (RN+CV). Solo se quitan los
+ * caracteres que Windows no acepta en un nombre de archivo.
  */
 export function remittanceWorkbooks(files: RemittanceFiles): RemittanceWorkbook[] {
-  const suffix = files.number + files.coffeeType;
+  const specials = [...new Set(files.lines.map((l) => l.specialType))].join('+');
+  const suffix = (files.number + specials).replace(/[\\/:*?"<>|]/g, '');
   return [
     { fileName: `ParaOperaciones${suffix}.xlsx`, sheet: 'ParaOperaciones',
       data: [...table(PARA_OPERACIONES, files), ...operationsTotals(files.lines.length + 1)] },
     { fileName: `ParaOpen${suffix}.xlsx`, sheet: 'ParaOpen', data: table(PARA_OPEN, files) },
-    { fileName: `${files.number}.csv`, sheet: 'GeneraPlano', data: table(GENERA_PLANO, files).slice(1), csv: true },
+    { fileName: `GeneraPlano${suffix}.csv`, sheet: 'GeneraPlano', data: table(GENERA_PLANO, files).slice(1), csv: true },
     { fileName: `ParaAlmacafe${suffix}.xlsx`, sheet: 'ParaAlmacafe', data: table(PARA_ALMACAFE, files) },
   ];
 }

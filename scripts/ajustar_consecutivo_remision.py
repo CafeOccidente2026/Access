@@ -1,6 +1,6 @@
 """
 Pone el contador de remision/remesa de cada agencia en el mayor numero de remision o remesa que ya exista para ella
-(decision del 23-nov: la numeracion sigue desde la de Access; El Tambo con TA0968 -> la proxima es SDTA-969).
+(decision del 23-nov: la numeracion sigue desde la de Access; El Tambo con TA0968 -> la proxima es TA0969, 7-dic).
 
 Cuenta el numero del final de cada remesa y remision, en el formato de Access (TA0968 -> 968) y en los de la web
 (SDTA-RP-0002 -> 2, SDTA-969 -> 969), y los consecutivos ya guardados. Ignora los numeros sueltos que saltan muy por
@@ -42,6 +42,11 @@ USED = """
 """
 
 
+def next_remission(prefix, last):
+    """La proxima remision como la arma la web (Agency.remissionNumber): prefijo del punto y 4 cifras (TA0969)."""
+    return f"{prefix or '(sin prefijo del punto)'}{last + 1:04d}"
+
+
 def adjust_remission_counters(cur, fixed=None):
     """Sube el contador de cada agencia con remisiones o remesas hasta el ultimo numero de su numeracion normal (sin
     los numeros sueltos, como CO9999). `fixed` ({agencia: numero}, de correcciones.csv, 25-nov) manda sobre la regla.
@@ -51,8 +56,7 @@ def adjust_remission_counters(cur, fixed=None):
     used = {}
     for agency, number, text, day in cur.fetchall():
         used.setdefault(agency, {})[number] = (text, day)
-    cur.execute("SELECT a.id, a.nombre, r.prefijo, c.ultimo_consecutivo FROM agencias a"
-                " LEFT JOIN registros_control r ON r.agencia_id = a.id AND r.activo"
+    cur.execute("SELECT a.id, a.nombre, a.prefijo_punto, c.ultimo_consecutivo FROM agencias a"
                 " LEFT JOIN consecutivos_remision_agencia c ON c.agencia_id = a.id ORDER BY a.id")
     rows = []
     for agency, name, prefix, before in cur.fetchall():
@@ -94,7 +98,7 @@ def main():
             rows = adjust_remission_counters(cur, fixed)
             for _, name, prefix, before, after, detail in rows:
                 shown = "-" if before is None else before
-                print(f"  {name:<22} contador {shown:>6} -> {after:<6} proxima: {prefix or '?'}-{after + 1}")
+                print(f"  {name:<22} contador {shown:>6} -> {after:<6} proxima: {next_remission(prefix, after)}")
                 print(f"  {'':<22} ultima por numero {detail['by_number'][0]} ({detail['by_number'][1]}),"
                       f" ultima por fecha {detail['by_date'][0]} ({detail['by_date'][1]})")
                 if detail["fixed"] is not None:

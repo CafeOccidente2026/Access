@@ -125,7 +125,7 @@ class RemissionConsecutiveIntegrationTest {
         String exit = remissions.create(new RemissionRequest(LocalDate.now(), "ALMACAFE", null,
                 List.of(new RemissionLineRequest(movement)), 5, "USADO")).displayNumber();
 
-        assertThat(exit).isEqualTo("SDBU-" + (before + 1));
+        assertThat(exit).isEqualTo("BU" + String.format("%04d", before + 1));
         assertThat(last(AGENCY)).isEqualTo(before + 1);
     }
 
@@ -304,7 +304,7 @@ class RemissionConsecutiveIntegrationTest {
     }
 
     private static int sequenceOf(String displayNumber) {
-        return Integer.parseInt(displayNumber.substring(displayNumber.lastIndexOf('-') + 1));
+        return Integer.parseInt(displayNumber.replaceAll("\\D", ""));
     }
 
     private Long remittance(Long agencyId, String number, String status) {

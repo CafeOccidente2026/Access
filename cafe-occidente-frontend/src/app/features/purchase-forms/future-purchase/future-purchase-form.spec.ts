@@ -69,7 +69,7 @@ describe('FuturePurchaseFormComponent', () => {
 
   const announcement = {
     id: 1,
-    announcementNumber: 'SDBU-31',
+    announcementNumber: 'BU31',
     qualityIncrement: 50,
     announcementDate: '2026-09-23',
     basePriceLoad: 1200000,
@@ -109,7 +109,7 @@ describe('FuturePurchaseFormComponent', () => {
     component = TestBed.createComponent(FuturePurchaseFormComponent).componentInstance;
   }
 
-  const label = 'BU-31 · 1.200.000';
+  const label = 'BU31 · 1.200.000';
 
   function fill(): void {
     component.model['idPart1'] = growerWithoutId.idNumber;

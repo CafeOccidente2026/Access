@@ -1,6 +1,7 @@
 package com.cafeoccidente.backend.purchases.shared.controller;
 
 import com.cafeoccidente.backend.common.security.Roles;
+import com.cafeoccidente.backend.purchases.shared.dto.AgencyPointPrefixRequest;
 import com.cafeoccidente.backend.purchases.shared.dto.AgencyRequest;
 import com.cafeoccidente.backend.purchases.shared.dto.AgencyResponse;
 import com.cafeoccidente.backend.purchases.shared.service.AgencyService;
@@ -9,7 +10,9 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -39,5 +42,11 @@ public class AgencyController {
     @ResponseStatus(HttpStatus.CREATED)
     public AgencyResponse create(@Valid @RequestBody AgencyRequest request) {
         return agencyService.create(request);
+    }
+
+    /** 7-dic: prefijo del punto de la remision y del anuncio (YA, PÑ, STM). */
+    @PutMapping("/{id}/point-prefix")
+    public AgencyResponse updatePointPrefix(@PathVariable Long id, @Valid @RequestBody AgencyPointPrefixRequest request) {
+        return agencyService.updatePointPrefix(id, request);
     }
 }

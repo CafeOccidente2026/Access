@@ -9,7 +9,7 @@ const text = content.pdf;
 function row(over: Partial<PurchaseReportRow>): PurchaseReportRow {
   return {
     module: 'DRY', invoiceNumber: 27869, purchaseDate: '2026-10-29', agencyName: 'Buesaco 1', fundCode: 'RP', prefix: 'SDBU',
-    specialType: 'RN', productCode: '0110002000002', productName: null, announcementNumber: 'SDBU-4', idNumber: '990006002',
+    specialType: 'RN', productCode: '0110002000002', productName: null, announcementNumber: 'BU4', idNumber: '990006002',
     firstName: 'PRUEBA', lastName: 'REPORTE', greenKg: null, netKg: 1000, factor: 92.11, unitPrice: 12417, grossValue: 12417000,
     inventoryValue: 12417000, associateContribution: 0, cooperativeDiscount: 99336, freightDiscount: 0, withholding: 62085,
     otherDiscounts: 0, netToPay: 12255579, paymentMethod: 'EFECTIVO', status: 'VALIDA', announcementDate: '2026-05-09', ...over,
@@ -36,7 +36,7 @@ describe('Compras por fecha (RF-25)', () => {
   it('shows a purchase with its prefix, its factor as Porc and empty Porc when it does not apply', () => {
     const body = table([row({}), row({ invoiceNumber: 27871, module: 'GREEN', specialType: 'CV', factor: null })]);
     const dry = body[2].map(cell);
-    expect(dry.slice(0, 8)).toEqual(['BU-4', '29/10/2026', 'RP', 'SDBU 27869', '990006002', '1.000', '92,11', '12.417']);
+    expect(dry.slice(0, 8)).toEqual(['BU4', '29/10/2026', 'RP', 'SDBU 27869', '990006002', '1.000', '92,11', '12.417']);
     expect(dry[14]).toBe('12.255.579');
     expect(body[3].map(cell)[6]).toBe('');
   });
@@ -96,9 +96,9 @@ describe('Compras por fecha para exportar', () => {
   it('groups by agency like the PDF, with its summary, Suma and the Suma total at the end', () => {
     const kinds = exported.rows.map((r) => [r.kind ?? 'line', typeof r.cells[0] === 'string' ? r.cells[0] : '']);
     expect(kinds).toEqual([
-      ['group', 'Buesaco 1'], ['line', 'BU-4'], ['line', 'BU-4'],
+      ['group', 'Buesaco 1'], ['line', 'BU4'], ['line', 'BU4'],
       ['summary', "Resumir por 'Agencia' = Buesaco 1 (2 registros de detalle)"], ['total', 'Suma'],
-      ['group', 'El Tambo'], ['line', 'BU-4'],
+      ['group', 'El Tambo'], ['line', 'BU4'],
       ['summary', "Resumir por 'Agencia' = El Tambo (1 registro de detalle)"], ['total', 'Suma'],
       ['total', 'Suma total'],
     ]);
@@ -106,7 +106,7 @@ describe('Compras por fecha para exportar', () => {
 
   it('keeps kilos and pesos as numbers and marks the annulled purchase', () => {
     const line = exported.rows[1].cells;
-    expect(line.slice(0, 5)).toEqual(['BU-4', '29/10/2026', 'RP', 'SDBU 27869', '990006002']);
+    expect(line.slice(0, 5)).toEqual(['BU4', '29/10/2026', 'RP', 'SDBU 27869', '990006002']);
     expect(line[5]).toEqual({ value: 1000, format: 'kg' });
     expect(line[14]).toEqual({ value: 12255579, format: 'money' });
     expect(exported.rows[2].cells[15]).toBe('RN ANULADA');
