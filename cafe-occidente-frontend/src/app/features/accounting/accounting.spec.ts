@@ -121,4 +121,64 @@ describe('AccountingComponent (RF-29, solo Administrador)', () => {
       fileAgencyName: 'BUESACO2 OCCIDENTE' }));
     expect(fixture.componentInstance.codes()[0].complete).toBe(true);
   });
+
+  it('an account is saved and the row shows what the server kept; a rejected one shows why', () => {
+    const account = { id: 6, file: 'PLANO', type: 'RP', sequence: 6, concept: 'NETO_A_PAGAR', description: 'COMPRA CAFE RP',
+      account: '1630151500', debitCredit: 'C', paymentForm: 'VALIDA', idNumberSource: 'REGISTRO',
+      costCenterSource: 'AGENCIA', withProduct: false };
+    service['accounts'].mockReturnValue(of([account]));
+    service['updateAccount'].mockReturnValue(of({ ...account, account: '1630159999' }));
+    const fixture = create();
+    const row = fixture.componentInstance.accounts()[0];
+    row.account = '1630159999';
+
+    fixture.componentInstance.saveAccount(row);
+
+    expect(service['updateAccount']).toHaveBeenCalledWith(6, { concept: 'NETO_A_PAGAR', description: 'COMPRA CAFE RP',
+      account: '1630159999', debitCredit: 'C', paymentForm: 'VALIDA' });
+    expect(fixture.componentInstance.accounts()[0].account).toBe('1630159999');
+    expect(fixture.componentInstance.message()).toBe(content.savedMessage);
+
+    service['updateAccount'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: {} })));
+    fixture.componentInstance.saveAccount(row);
+    expect(fixture.componentInstance.message()).toBe(content.saveErrorMessage);
+  });
+
+  it('shows why the codes or a download could not be done', () => {
+    service['updateAgencyCode'].mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 400, error: { message: 'El CCosto es obligatorio' } })));
+    service['file'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, error: {} })));
+    const fixture = create();
+
+    fixture.componentInstance.saveCode(fixture.componentInstance.codes()[0]);
+    expect(fixture.componentInstance.message()).toBe('El CCosto es obligatorio');
+
+    fixture.componentInstance.download(BATCH);
+    expect(fixture.componentInstance.message()).toBe(content.errorMessage);
+    expect(saveFile).not.toHaveBeenCalled();
+  });
+
+  it('every field of the editable tables has its label', () => {
+    const fixture = create();
+    const fields = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('input, select'));
+
+    expect(fields.length).toBeGreaterThan(0);
+    for (const field of fields) {
+      expect(field.getAttribute('aria-label'), field.outerHTML).toBeTruthy();
+    }
+  });
+
+  it('if the report or the lists cannot be read the screen still opens, empty', () => {
+    const fail = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+    for (const name of ['summary', 'batches', 'accounts', 'agencyCodes']) {
+      service[name].mockImplementation(fail);
+    }
+    const fixture = create();
+
+    expect(fixture.componentInstance.summary()).toEqual([]);
+    expect(fixture.componentInstance.batches()).toEqual([]);
+    expect(fixture.componentInstance.accounts()).toEqual([]);
+    expect(fixture.componentInstance.codes()).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(content.emptySummary);
+  });
 });
