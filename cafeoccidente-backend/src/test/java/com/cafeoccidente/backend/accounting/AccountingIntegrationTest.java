@@ -37,7 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 class AccountingIntegrationTest {
 
     static final long EL_TAMBO = 4L;
-    static final long BUESACO_2 = 22L;
 
     @Autowired
     private AccountingService service;
@@ -66,16 +65,31 @@ class AccountingIntegrationTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** Copia una compra valida de seco de la agencia, como nueva (contab en 0, cedula de registro por el trigger). */
+    /**
+     * Una compra de seco nueva (contab en 0 por V41; la cedula de quien registro la pone el trigger), con todos sus
+     * valores, sin depender de los datos de la base: RP, producto RN, 300 kg, retencion 60.932.
+     */
     static Long newDryPurchase(JdbcTemplate jdbc, long agency, int invoice, String estado, Long creatorId) {
-        String columns = jdbc.queryForObject("SELECT string_agg(column_name, ', ') FROM information_schema.columns"
-                + " WHERE table_name = 'compras_cafe_seco' AND column_name NOT IN ('id', 'anio', 'numero_factura',"
-                + " 'estado', 'contab', 'cedula_registro', 'agencia_id', 'creado_por_usuario_id', 'remesa_id',"
-                + " 'compra_anunciada_id')", String.class);
-        return jdbc.queryForObject("INSERT INTO compras_cafe_seco (" + columns + ", numero_factura, estado, agencia_id,"
-                + " creado_por_usuario_id) SELECT " + columns + ", ?, ?, ?, ? FROM compras_cafe_seco"
-                + " WHERE estado = 'VALIDA' AND retefuente > 0 AND producto_id IS NOT NULL ORDER BY id LIMIT 1"
-                + " RETURNING id", Long.class, invoice, estado, agency, creatorId);
+        Long rp = jdbc.queryForObject("SELECT id FROM fondos WHERE codigo = 'RP'", Long.class);
+        Long product = jdbc.queryForObject("SELECT min(id) FROM productos WHERE fondo_id = ?", Long.class, rp);
+        boolean valid = "VALIDA".equals(estado);
+        return jdbc.queryForObject("INSERT INTO compras_cafe_seco (fecha_compra, agencia_id, fondo_id, especial,"
+                + " producto_id, numero_anuncio, fecha_anuncio, pr_base_cps, cedula, nombres, apellidos, tipo_vendedor,"
+                + " direccion, celular, sacos, kilos_brutos, destare, kilos_netos, peso_tot_alm, porc_merma,"
+                + " peso_tot_pasilla, porc_kg_pasilla, peso_alm_sana, factor, pr_alm_sana, pr_alm_defec, bonificacion,"
+                + " castigo, costos, vr_kilo, vr_bruto, vr_inventario, aporte_asociado, descuento_cooperativo, retefuente,"
+                + " descuento_financiero, otros_descuentos, neto_a_pagar, forma_pago, creado_por_usuario_id, creado_en,"
+                + " numero_factura, estado) VALUES (CURRENT_DATE, ?, ?, 'RN', ?, 'TA1', CURRENT_DATE, 1500000,"
+                + " '990029001', 'PRUEBA', 'CONTABLE', 'C', 'VEREDA', '3001112233', 4, ?, 0, ?, 0, 0, 0, 0, 0, 90, 0, 0,"
+                + " 0, 0, 0, 0, ?, ?, ?, 0, ?, 0, 0, ?, 'EFECTIVO', ?, now(), ?, ?) RETURNING id", Long.class,
+                agency, rp, product, valid ? 300 : 0, valid ? 300 : 0, valid ? 12186476 : 0, valid ? 12186476 : 0,
+                valid ? 243730 : 0, valid ? 60932 : 0, valid ? 11881814 : 0, creatorId, invoice, estado);
+    }
+
+    /** Una agencia activa sin codigos contables (como Buesaco 2 en produccion). */
+    static Long agencyWithoutCodes(JdbcTemplate jdbc) {
+        return jdbc.queryForObject("INSERT INTO agencias (nombre, activa) VALUES ('Prueba sin codigos', true) RETURNING id",
+                Long.class);
     }
 
     private List<String> zipEntries(byte[] zip) throws IOException {
@@ -122,10 +136,10 @@ class AccountingIntegrationTest {
     @Test
     void anAgencyWithoutItsCodesIsNotAccountedAndNothingIsMarked() {
         Long tambo = newDryPurchase(jdbc, EL_TAMBO, 990004, "VALIDA", adminId);
-        newDryPurchase(jdbc, BUESACO_2, 990005, "VALIDA", adminId);
+        newDryPurchase(jdbc, agencyWithoutCodes(jdbc), 990005, "VALIDA", adminId);
 
         assertThatThrownBy(service::generate).isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("Faltan los códigos contables de: Buesaco 2")
+                .hasMessageContaining("Faltan los códigos contables de: Prueba sin codigos")
                 .hasMessageContaining("No se contabilizó nada.");
         assertThat(jdbc.queryForObject("SELECT contab FROM compras_cafe_seco WHERE id = ?", Boolean.class, tambo))
                 .isFalse();
@@ -145,6 +159,8 @@ class AccountingIntegrationTest {
     @Test
     void theReportSplitsAccountedAndPendingByFund() {
         newDryPurchase(jdbc, EL_TAMBO, 990007, "VALIDA", adminId);
+        jdbc.update("UPDATE compras_cafe_seco SET contab = true WHERE id = ?",
+                newDryPurchase(jdbc, EL_TAMBO, 990008, "VALIDA", adminId));
         String fund = jdbc.queryForObject("SELECT f.codigo FROM compras_cafe_seco p JOIN fondos f ON f.id = p.fondo_id"
                 + " WHERE p.numero_factura = 990007 AND p.agencia_id = ?", String.class, EL_TAMBO);
 
@@ -157,16 +173,17 @@ class AccountingIntegrationTest {
     }
 
     @Test
-    void theAdministratorCompletesTheCodesOfBuesacoTwo() {
-        assertThat(service.agencyCodes()).filteredOn(c -> c.agencyId() == BUESACO_2)
+    void theAdministratorCompletesTheCodesOfAnAgencyWithoutThem() {
+        Long agency = agencyWithoutCodes(jdbc);
+        assertThat(service.agencyCodes()).filteredOn(c -> c.agencyId().equals(agency))
                 .singleElement().extracting(AgencyAccountingCodeResponse::complete).isEqualTo(false);
 
-        AgencyAccountingCodeResponse saved = service.updateAgencyCode(BUESACO_2, new AgencyAccountingCodeRequest(
+        AgencyAccountingCodeResponse saved = service.updateAgencyCode(agency, new AgencyAccountingCodeRequest(
                 "BUESACO2 OCCIDENTE", 28, 202, 1, 28, 2802, "P", 28, 118, "1630950700", "COMPRA CAFE"));
 
         assertThat(saved.complete()).isTrue();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM historial_cambios WHERE entidad = 'PARAMETRO_CONTABLE'"
-                + " AND entidad_id = ?", Integer.class, BUESACO_2)).isEqualTo(1);
+                + " AND entidad_id = ?", Integer.class, agency)).isEqualTo(1);
     }
 
     @Test
