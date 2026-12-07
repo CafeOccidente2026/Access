@@ -30,15 +30,17 @@ import org.dhatim.fastexcel.reader.ReadableWorkbook;
 import org.dhatim.fastexcel.reader.Row;
 import org.dhatim.fastexcel.reader.Sheet;
 import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**
- * Prueba de aceptacion de RF-29 (7-dic): con las 251 compras sin contabilizar del Access central (4 al 6-dic), la web
- * arma ArchPlano.xlsx y ArchPlanoDS.xlsx iguales a los que genero Access, celda por celda (valor y tipo), comparando
- * por (Agencia, Factura, Secuencia), con las cuentas y codigos de V41. Datos reales: la carpeta esta fuera del
- * repositorio (CONTABILIZADO_PRUEBA); sin ella la prueba se salta (CI).
+ * Prueba de aceptacion de RF-29 (7-dic): con las compras del Access central (compras_central.csv), la web arma
+ * ArchPlano.xlsx y ArchPlanoDS.xlsx iguales a los que genero Access, celda por celda (valor y tipo), comparando por
+ * (Agencia, Factura, Secuencia), con las cuentas y codigos de V41. Dos juegos de ejemplos: 4 al 6-dic (251 compras de
+ * seco y pasilla RP, 3 anuladas) y 13 al 19-jun (143 de cafe verde). Datos reales: las carpetas estan fuera del
+ * repositorio (CONTABILIZADO_PRUEBA); sin ellas la prueba se salta (CI).
  * La retencion usa el 0,5 que tiene fijo el central (asi se generaron los ejemplos); la web lo toma del Registro de
  * Control. La ciudad del tercero sale de los Asociados de los puntos (terceros.ciudad); las compras de un vendedor sin
  * ciudad conocida no se comparan en el CCosto de su Secuencia 2 y se listan.
@@ -46,18 +48,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 @SpringBootTest
 class AccountingAcceptanceTest {
 
-    private static final Path FOLDER = Path.of(System.getenv().getOrDefault("CONTABILIZADO_PRUEBA",
-            "C:/Users/Usuario/Documents/contabilizado/prueba-aceptacion"));
+    private static final Path ROOT = Path.of(System.getenv().getOrDefault("CONTABILIZADO_PRUEBA",
+            "C:/Users/Usuario/Documents/contabilizado"));
 
     @Autowired
     private AccountingAccountRepository accounts;
     @Autowired
     private AgencyAccountingCodeRepository codes;
 
-    @Test
-    void theFilesOfDecemberFourToSixAreTheSameAsAccess() throws IOException {
-        Path csv = FOLDER.resolve("compras_central_4al6dic.csv");
-        Assumptions.assumeTrue(Files.exists(csv), "Sin los datos del central en " + FOLDER + ": se salta");
+    @ParameterizedTest
+    @CsvSource({"prueba-aceptacion, 251", "cafe-verde, 143"})
+    void theFilesAreTheSameAsAccess(String example, int purchaseCount) throws IOException {
+        Path folder = ROOT.resolve(example);
+        Path csv = folder.resolve("compras_central.csv");
+        Assumptions.assumeTrue(Files.exists(csv), "Sin los datos del central en " + folder + ": se salta");
         Map<String, AgencyAccountingCode> byName = codes.findAll().stream()
                 .filter(c -> c.getFileAgencyName() != null)
                 .collect(Collectors.toMap(AgencyAccountingCode::getFileAgencyName, Function.identity()));
@@ -65,14 +69,14 @@ class AccountingAcceptanceTest {
                 .collect(Collectors.toMap(AgencyAccountingCode::getAgencyId, Function.identity()));
         List<String> withoutCity = new ArrayList<>();
         List<AccountingPurchase> purchases = readPurchases(csv, byName, withoutCity);
-        assertThat(purchases).hasSize(251);
+        assertThat(purchases).hasSize(purchaseCount);
 
         List<String> problems = new ArrayList<>();
         for (AccountingFile file : AccountingFile.values()) {
             byte[] generated = AccountingWorkbookWriter.workbook(file,
                     AccountingLinesBuilder.build(file, purchases, accounts.findAll(), byId));
             Map<String, Map<String, String>> expected;
-            try (InputStream access = Files.newInputStream(FOLDER.resolve(file.sheetName() + ".xlsx"))) {
+            try (InputStream access = Files.newInputStream(folder.resolve(file.sheetName() + ".xlsx"))) {
                 expected = read(access, file, problems);
             }
             Map<String, Map<String, String>> actual = read(new ByteArrayInputStream(generated), file, problems);
