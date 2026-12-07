@@ -436,12 +436,14 @@ def check_quotas():
 
 
 def check_announcement_number():
-    # Decision (a) del 18-nov: como la web (AnnouncementServiceImpl), el anuncio va con el prefijo del punto.
-    assert announcement_number("SDTA", "3490") == "SDTA-3490"
-    assert announcement_number("SDTA", " 3490.0 ") == "SDTA-3490"
+    # 7-dic: como la web (Agency.announcementNumber), prefijo del punto y numero sin guion, igual que Access.
+    assert announcement_number("YA", "4556") == "YA4556"
+    assert announcement_number("PÑ", " 4553.0 ") == "PÑ4553"
+    # Sin prefijo del punto todavia (llega con las remesas): solo el numero; corregir_anuncio_prefijo.py lo pone.
+    assert announcement_number(None, "4556") == "4556"
     # Ya con prefijo (una segunda corrida) o vacio: se deja como esta.
-    assert announcement_number("SDTA", "SDTA-3490") == "SDTA-3490"
-    assert announcement_number("SDTA", "") == ""
+    assert announcement_number("YA", "YA4556") == "YA4556"
+    assert announcement_number("YA", "") == ""
 
 
 def check_pending_quotas():
