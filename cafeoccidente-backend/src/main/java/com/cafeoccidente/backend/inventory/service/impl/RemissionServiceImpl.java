@@ -120,8 +120,9 @@ public class RemissionServiceImpl implements RemissionService {
         Remission remission = new Remission();
         Integer maxUsed = remissionRepository.findMaxRemissionNumber(agency.getId());
         remission.setRemissionNumber(maxUsed == null ? 1 : maxUsed + 1);
+        agency.requirePointPrefix();
         int sequence = consecutives.take(agency.getId());
-        String number = displayNumber(controlRecord.getPrefix(), sequence);
+        String number = agency.remissionNumber(sequence);
         remission.setFund(fund);
         remission.setSequenceNumber(sequence);
         remission.setDisplayNumber(number);
@@ -210,10 +211,6 @@ public class RemissionServiceImpl implements RemissionService {
         return funds.get(0);
     }
 
-    /** {prefijo del ControlRecord}-{consecutivo de la agencia}: el mismo numero de la remision y de su remesa. */
-    public static String displayNumber(String prefix, int sequence) {
-        return prefix + "-" + sequence;
-    }
 
     /** Sale todo el saldo de la factura, con sus sacos y kilos brutos. Cantidad_AfterUpdate: no mas que el saldo
      *  del codigo. */

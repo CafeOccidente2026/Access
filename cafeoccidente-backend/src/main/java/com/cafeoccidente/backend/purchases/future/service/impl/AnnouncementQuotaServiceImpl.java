@@ -2,8 +2,6 @@ package com.cafeoccidente.backend.purchases.future.service.impl;
 
 import com.cafeoccidente.backend.common.exception.BusinessRuleException;
 import com.cafeoccidente.backend.common.exception.ResourceNotFoundException;
-import com.cafeoccidente.backend.controlrecord.entity.ControlRecord;
-import com.cafeoccidente.backend.controlrecord.service.ControlRecordService;
 import com.cafeoccidente.backend.purchases.drycoffee.repository.DryCoffeePurchaseRepository;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementQuotaRequest;
 import com.cafeoccidente.backend.purchases.future.dto.AnnouncementQuotaResponse;
@@ -17,6 +15,7 @@ import com.cafeoccidente.backend.purchases.future.repository.AnnouncementQuotaRe
 import com.cafeoccidente.backend.purchases.future.service.AnnouncementQuotaService;
 import com.cafeoccidente.backend.purchases.future.service.AnnouncementService;
 import com.cafeoccidente.backend.purchases.future.service.DeliveryRule;
+import com.cafeoccidente.backend.purchases.shared.entity.Agency;
 import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
@@ -36,35 +35,30 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
     private final AnnouncementQuotaRepository announcementQuotaRepository;
     private final AgencyAnnouncementNumberRepository agencyAnnouncementNumberRepository;
     private final DryCoffeePurchaseRepository dryCoffeePurchaseRepository;
-    private final ControlRecordService controlRecordService;
     private final AnnouncementService announcementService;
 
     public AnnouncementQuotaServiceImpl(
             AnnouncementQuotaRepository announcementQuotaRepository,
             AgencyAnnouncementNumberRepository agencyAnnouncementNumberRepository,
             DryCoffeePurchaseRepository dryCoffeePurchaseRepository,
-            ControlRecordService controlRecordService,
             AnnouncementService announcementService) {
         this.announcementQuotaRepository = announcementQuotaRepository;
         this.agencyAnnouncementNumberRepository = agencyAnnouncementNumberRepository;
         this.dryCoffeePurchaseRepository = dryCoffeePurchaseRepository;
-        this.controlRecordService = controlRecordService;
         this.announcementService = announcementService;
     }
 
     @Override
     public List<AnnouncementQuotaResponse> list(Long agencyId) {
-        ControlRecord controlRecord = controlRecordService.getActive(agencyId);
         return announcementQuotaRepository.findByAgencyAnnouncementNumberAgencyId(agencyId).stream()
-                .map(quota -> toResponse(quota, controlRecord))
+                .map(quota -> toResponse(quota))
                 .toList();
     }
 
     // ponytail: recorre toda la historia de la agencia; filtrar en la consulta si se vuelve lenta.
     @Override
     public List<QuotaCandidateResponse> available(Long agencyId) {
-        ControlRecord controlRecord = controlRecordService.getActive(agencyId);
-        Set<String> withQuota = quotasByDisplayNumber(agencyId, controlRecord).keySet();
+        Set<String> withQuota = quotasByDisplayNumber(agencyId).keySet();
         Map<String, BigDecimal> delivered = deliveredByAnnouncement(agencyId);
         Map<String, BigDecimal> quotaKg = quotaKgByDisplayNumber(agencyId);
         // C6: solo el ultimo anuncio de cada fondo y especial (la historia viene del mas nuevo al mas viejo).
@@ -80,8 +74,7 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
 
     @Override
     public List<QuotaBalanceResponse> withBalance(Long agencyId, Long fundId, String specialType) {
-        ControlRecord controlRecord = controlRecordService.getActive(agencyId);
-        Map<String, BigDecimal> quotas = quotasByDisplayNumber(agencyId, controlRecord);
+        Map<String, BigDecimal> quotas = quotasByDisplayNumber(agencyId);
         Map<String, BigDecimal> delivered = deliveredByAnnouncement(agencyId);
         Map<String, BigDecimal> quotaKg = quotaKgByDisplayNumber(agencyId);
         return announcementService.history().stream()
@@ -101,7 +94,7 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void reserve(Long agencyId, String displayNumber, BigDecimal netKg, BigDecimal deliveryKg) {
-        Integer number = Integer.valueOf(displayNumber.substring(displayNumber.lastIndexOf('-') + 1));
+        Integer number = Agency.announcementSequence(displayNumber);
         AnnouncementQuota quota = announcementQuotaRepository.lockByAgencyAndNumber(agencyId, number).orElse(null);
         if (quota == null) {
             if (deliveryKg != null) {
@@ -117,10 +110,9 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
     @Override
     public AnnouncementQuotaResponse get(Long agencyId, Integer announcementNumber) {
         AgencyAnnouncementNumber numbering = findNumbering(agencyId, announcementNumber);
-        ControlRecord controlRecord = controlRecordService.getActive(agencyId);
         AnnouncementQuota quota = announcementQuotaRepository.findByAgencyAnnouncementNumberId(numbering.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Este anuncio no tiene cupo asignado todavia"));
-        return toResponse(quota, controlRecord);
+        return toResponse(quota);
     }
 
     @Override
@@ -134,8 +126,7 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
         if (announcementQuotaRepository.findByAgencyAnnouncementNumberId(numbering.getId()).isPresent()) {
             throw new BusinessRuleException("Este anuncio ya tiene cupo; no se puede cambiar");
         }
-        ControlRecord controlRecord = controlRecordService.getActive(agencyId);
-        BigDecimal spent = quotaKg(numbering, controlRecord);
+        BigDecimal spent = quotaKg(numbering);
         if (request.assignedQuota().compareTo(spent) < 0) {
             throw new BusinessRuleException(
                     "El cupo no puede ser menor que los kilos con cupo (" + spent.toPlainString() + ")");
@@ -143,7 +134,7 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
         AnnouncementQuota quota = new AnnouncementQuota();
         quota.setAgencyAnnouncementNumber(numbering);
         quota.setAssignedQuota(request.assignedQuota());
-        return toResponse(announcementQuotaRepository.save(quota), controlRecord);
+        return toResponse(announcementQuotaRepository.save(quota));
     }
 
     private AgencyAnnouncementNumber findNumbering(Long agencyId, Integer announcementNumber) {
@@ -151,9 +142,9 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
                 .orElseThrow(() -> new ResourceNotFoundException("No existe ese anuncio para esta agencia"));
     }
 
-    private AnnouncementQuotaResponse toResponse(AnnouncementQuota quota, ControlRecord controlRecord) {
+    private AnnouncementQuotaResponse toResponse(AnnouncementQuota quota) {
         AgencyAnnouncementNumber numbering = quota.getAgencyAnnouncementNumber();
-        BigDecimal spent = quotaKg(numbering, controlRecord);
+        BigDecimal spent = quotaKg(numbering);
         return new AnnouncementQuotaResponse(
                 quota.getId(),
                 numbering.getAgency().getId(),
@@ -162,16 +153,16 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
                 numbering.getMasterAnnouncement().getSpecialType(),
                 quota.getAssignedQuota(),
                 dryCoffeePurchaseRepository.sumValidNetKgByAgencyAndAnnouncementNumber(numbering.getAgency().getId(),
-                        displayNumber(controlRecord, numbering), numbering.getMasterAnnouncement().getSpecialType()),
+                        displayNumber(numbering), numbering.getMasterAnnouncement().getSpecialType()),
                 spent,
                 quota.getAssignedQuota().subtract(spent),
-                displayNumber(controlRecord, numbering));
+                displayNumber(numbering));
     }
 
-    private Map<String, BigDecimal> quotasByDisplayNumber(Long agencyId, ControlRecord controlRecord) {
+    private Map<String, BigDecimal> quotasByDisplayNumber(Long agencyId) {
         return announcementQuotaRepository.findByAgencyAnnouncementNumberAgencyId(agencyId).stream()
                 .collect(Collectors.toMap(
-                        quota -> displayNumber(controlRecord, quota.getAgencyAnnouncementNumber()),
+                        quota -> displayNumber(quota.getAgencyAnnouncementNumber()),
                         AnnouncementQuota::getAssignedQuota));
     }
 
@@ -191,14 +182,14 @@ public class AnnouncementQuotaServiceImpl implements AnnouncementQuotaService {
         return announcement.announcementNumber() + "|" + announcement.specialType();
     }
 
-    /** Las compras guardan el numero de display del anuncio ("PREFIJO-numero"), no su id. */
-    private static String displayNumber(ControlRecord controlRecord, AgencyAnnouncementNumber numbering) {
-        return controlRecord.getPrefix() + "-" + numbering.getAnnouncementNumber();
+    /** Las compras guardan el numero de display del anuncio (prefijo del punto y numero, YA4556), no su id. */
+    private static String displayNumber(AgencyAnnouncementNumber numbering) {
+        return numbering.getAgency().announcementNumber(numbering.getAnnouncementNumber());
     }
 
     /** Kilos con Cupo: compras de cupo con ese anuncio (regla del area, 18-nov); las anuladas ya estan en 0. */
-    private BigDecimal quotaKg(AgencyAnnouncementNumber numbering, ControlRecord controlRecord) {
+    private BigDecimal quotaKg(AgencyAnnouncementNumber numbering) {
         return dryCoffeePurchaseRepository.sumQuotaNetKgByAgencyAndAnnouncementNumber(
-                numbering.getAgency().getId(), displayNumber(controlRecord, numbering));
+                numbering.getAgency().getId(), displayNumber(numbering));
     }
 }

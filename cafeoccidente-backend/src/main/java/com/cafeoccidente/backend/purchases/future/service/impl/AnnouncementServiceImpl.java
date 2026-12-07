@@ -21,6 +21,7 @@ import com.cafeoccidente.backend.purchases.future.entity.Announcement;
 import com.cafeoccidente.backend.purchases.future.repository.AgencyAnnouncementNumberRepository;
 import com.cafeoccidente.backend.purchases.future.repository.AnnouncementRepository;
 import com.cafeoccidente.backend.purchases.future.service.AnnouncementService;
+import com.cafeoccidente.backend.purchases.shared.entity.Agency;
 import com.cafeoccidente.backend.purchases.shared.entity.Fund;
 import com.cafeoccidente.backend.purchases.shared.entity.ProductCode;
 import com.cafeoccidente.backend.purchases.shared.repository.FundRepository;
@@ -89,8 +90,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
             return null;
         }
         AnnouncementResponse latest = findLatest(agencyId, fundId, specialType);
-        String number = latest.announcementNumber();
-        if (number.substring(number.lastIndexOf('-') + 1).equals(startedNumber.toString())) {
+        if (Agency.announcementSequence(latest.announcementNumber()) == startedNumber) {
             return latest;
         }
         AnnouncementResponse started = findForPurchase(agencyId, fundId, specialType, startedNumber);
@@ -349,7 +349,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
         BigDecimal bonus = master.getSpecialSurcharge() == null
                 ? BigDecimal.ZERO
                 : master.getSpecialSurcharge().divide(baseLoad, 2, RoundingMode.HALF_UP);
-        String displayNumber = controlRecord.getPrefix() + "-" + numbering.getAnnouncementNumber();
+        String displayNumber = numbering.getAgency().announcementNumber(numbering.getAnnouncementNumber());
 
         return new AnnouncementResponse(
                 master.getId(),

@@ -19,6 +19,7 @@ import com.cafeoccidente.backend.purchases.shared.dto.DailyGrowerTotals;
 import com.cafeoccidente.backend.purchases.shared.dto.PurchaseContext;
 import com.cafeoccidente.backend.purchases.shared.dto.PurchasePaymentRequest;
 import com.cafeoccidente.backend.purchases.shared.dto.PurchaseSeller;
+import com.cafeoccidente.backend.purchases.shared.entity.Agency;
 import com.cafeoccidente.backend.purchases.shared.repository.AgencyRepository;
 import com.cafeoccidente.backend.purchases.shared.repository.FundRepository;
 import com.cafeoccidente.backend.purchases.shared.repository.GrowerDailyTotalsRepository;
@@ -123,7 +124,7 @@ public class PurchaseCorrectionServiceImpl implements PurchaseCorrectionService 
     private AnnouncementResponse originalAnnouncement(Long agencyId, CorrectedPurchase purchase) {
         String number = purchase.announcementNumber();
         return announcementService.findForPurchase(agencyId, purchase.fundId(), purchase.specialType(),
-                Integer.valueOf(number.substring(number.lastIndexOf('-') + 1)));
+                Agency.announcementSequence(number));
     }
 
     private static String orStored(String typed, String stored) {
