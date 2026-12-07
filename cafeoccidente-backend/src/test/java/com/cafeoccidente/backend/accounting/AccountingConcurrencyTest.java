@@ -77,7 +77,7 @@ class AccountingConcurrencyTest {
                 if (!start.await(10, TimeUnit.SECONDS)) {
                     return "no arranco";
                 }
-                AccountingBatchResponse batch = service.generate();
+                AccountingBatchResponse batch = service.generate().batch();
                 cleanup.add(() -> {
                     jdbc.update("DELETE FROM historial_cambios WHERE entidad = 'CONTABILIZADO' AND entidad_id = ?",
                             batch.id());

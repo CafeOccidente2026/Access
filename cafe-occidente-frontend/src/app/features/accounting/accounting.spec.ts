@@ -5,7 +5,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import content from '../../../../public/assets/data/accounting.json';
-import { AccountingBatch, AgencyAccountingCode } from '../../core/models/accounting.model';
+import { AccountingBatch, AccountingGenerateResult, AgencyAccountingCode } from '../../core/models/accounting.model';
 import { AccountingService } from '../../core/services/accounting.service';
 import { ContentService } from '../../core/services/content.service';
 import { AccountingComponent } from './accounting';
@@ -27,7 +27,7 @@ describe('AccountingComponent (RF-29, solo Administrador)', () => {
         { agencyId: 18, agencyName: 'Yacuanquer', fundCode: 'LF', accountedCount: 1819, accountedValue: 1000, pendingCount: 0, pendingValue: 0 },
         { agencyId: 18, agencyName: 'Yacuanquer', fundCode: 'RP', accountedCount: 621, accountedValue: 2000, pendingCount: 41, pendingValue: 300 },
       ])),
-      generate: vi.fn(() => of(BATCH)),
+      generate: vi.fn(() => of({ batch: BATCH, warning: null })),
       batches: vi.fn(() => of([BATCH])),
       file: vi.fn(() => of(new Blob(['zip']))),
       accounts: vi.fn(() => of([])),
@@ -73,8 +73,21 @@ describe('AccountingComponent (RF-29, solo Administrador)', () => {
     expect(service['summary']).toHaveBeenCalledTimes(2);
   });
 
+  it('the agencies left out for lack of codes are told after what was accounted', () => {
+    const warning = 'No se contabilizaron las compras de: Buesaco 2 (3 compras): faltan sus códigos contables'
+      + ' (Contabilizado, Códigos por agencia).';
+    service['generate'].mockReturnValue(of({ batch: BATCH, warning }));
+    const fixture = create();
+
+    fixture.componentInstance.generate();
+
+    expect(saveFile).toHaveBeenCalledWith('Contabilizado-7.zip', expect.any(Blob));
+    expect(fixture.componentInstance.message()).toBe(
+      'Contabilizado N° 7: 248 compras, 822 líneas en ArchPlano y 496 en ArchPlanoDS. Se descargó el .zip. ' + warning);
+  });
+
   it('two clicks on Generar send a single request, and the button is disabled meanwhile', () => {
-    const pending = new Subject<AccountingBatch>();
+    const pending = new Subject<AccountingGenerateResult>();
     service['generate'].mockReturnValue(pending);
     const fixture = create();
 
@@ -86,7 +99,7 @@ describe('AccountingComponent (RF-29, solo Administrador)', () => {
     const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-button button'))
       .find((b) => b.textContent?.trim() === content.generateButton) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    pending.next(BATCH);
+    pending.next({ batch: BATCH, warning: null });
     pending.complete();
     fixture.detectChanges();
     expect(button.disabled).toBe(false);

@@ -96,10 +96,11 @@ export class AccountingComponent {
     const p = this.content();
     this.message.set(null);
     saveOnce(this.saving, () => this.service.generate().pipe(
-      switchMap((batch) => this.service.file(batch.id).pipe(map((blob) => ({ batch, blob }))))), {
-      next: ({ batch, blob }) => {
+      switchMap(({ batch, warning }) => this.service.file(batch.id).pipe(map((blob) => ({ batch, warning, blob }))))), {
+      next: ({ batch, warning, blob }) => {
         this.saveFile(this.fileName(batch.id), blob);
-        this.message.set(fill(p?.generatedMessage ?? '', { ...batch }));
+        // Las agencias sin codigos contables quedan en 0 y se dicen despues de lo contabilizado (7-dic).
+        this.message.set([fill(p?.generatedMessage ?? '', { ...batch }), warning].filter(Boolean).join(' '));
         this.refresh.next();
       },
       error: (err) => this.message.set(serverError(err, p?.errorMessage)),

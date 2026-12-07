@@ -3,6 +3,7 @@ package com.cafeoccidente.backend.accounting.controller;
 import com.cafeoccidente.backend.accounting.dto.AccountingAccountRequest;
 import com.cafeoccidente.backend.accounting.dto.AccountingAccountResponse;
 import com.cafeoccidente.backend.accounting.dto.AccountingBatchResponse;
+import com.cafeoccidente.backend.accounting.dto.AccountingGenerateResponse;
 import com.cafeoccidente.backend.accounting.dto.AccountingSummaryRow;
 import com.cafeoccidente.backend.accounting.dto.AgencyAccountingCodeRequest;
 import com.cafeoccidente.backend.accounting.dto.AgencyAccountingCodeResponse;
@@ -44,7 +45,7 @@ public class AccountingController {
 
     @PostMapping("/batches")
     @ResponseStatus(HttpStatus.CREATED)
-    public AccountingBatchResponse generate() {
+    public AccountingGenerateResponse generate() {
         return service.generate();
     }
 

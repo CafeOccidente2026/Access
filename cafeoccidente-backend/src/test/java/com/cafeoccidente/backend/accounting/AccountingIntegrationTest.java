@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.cafeoccidente.backend.accounting.dto.AccountingBatchResponse;
+import com.cafeoccidente.backend.accounting.dto.AccountingGenerateResponse;
 import com.cafeoccidente.backend.accounting.dto.AgencyAccountingCodeRequest;
 import com.cafeoccidente.backend.accounting.dto.AgencyAccountingCodeResponse;
 import com.cafeoccidente.backend.accounting.service.AccountingService;
@@ -109,8 +110,10 @@ class AccountingIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT cedula_registro FROM compras_cafe_seco WHERE id = ?", String.class, valid))
                 .isEqualTo("1087959282");
 
-        AccountingBatchResponse batch = service.generate();
+        AccountingGenerateResponse result = service.generate();
+        AccountingBatchResponse batch = result.batch();
 
+        assertThat(result.warning()).isNull();
         assertThat(batch.purchases()).isEqualTo(1);
         assertThat(batch.planoLines()).isGreaterThanOrEqualTo(3);
         assertThat(batch.dsLines()).isEqualTo(2);
@@ -134,14 +137,29 @@ class AccountingIntegrationTest {
     }
 
     @Test
-    void anAgencyWithoutItsCodesIsNotAccountedAndNothingIsMarked() {
+    void anAgencyWithoutItsCodesStaysInZeroAndTheOthersAreAccounted() {
         Long tambo = newDryPurchase(jdbc, EL_TAMBO, 990004, "VALIDA", adminId);
-        newDryPurchase(jdbc, agencyWithoutCodes(jdbc), 990005, "VALIDA", adminId);
+        Long agency = agencyWithoutCodes(jdbc);
+        Long without = newDryPurchase(jdbc, agency, 990005, "VALIDA", adminId);
+        Long withoutAnnulled = newDryPurchase(jdbc, agency, 990009, "ANULADA", adminId);
+
+        AccountingGenerateResponse result = service.generate();
+
+        assertThat(result.batch().purchases()).isEqualTo(1);
+        assertThat(result.warning()).isEqualTo("No se contabilizaron las compras de: Prueba sin codigos (1 compra):"
+                + " faltan sus códigos contables (Contabilizado, Códigos por agencia).");
+        assertThat(jdbc.queryForList("SELECT contab FROM compras_cafe_seco WHERE id IN (?, ?, ?) ORDER BY id",
+                Boolean.class, tambo, without, withoutAnnulled)).containsExactly(true, false, false);
+    }
+
+    @Test
+    void whenOnlyAgenciesWithoutCodesArePendingNothingIsAccountedAndItSaysWhy() {
+        Long without = newDryPurchase(jdbc, agencyWithoutCodes(jdbc), 990010, "VALIDA", adminId);
 
         assertThatThrownBy(service::generate).isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("Faltan los códigos contables de: Prueba sin codigos")
-                .hasMessageContaining("No se contabilizó nada.");
-        assertThat(jdbc.queryForObject("SELECT contab FROM compras_cafe_seco WHERE id = ?", Boolean.class, tambo))
+                .hasMessage("No se contabilizaron las compras de: Prueba sin codigos (1 compra): faltan sus códigos"
+                        + " contables (Contabilizado, Códigos por agencia).");
+        assertThat(jdbc.queryForObject("SELECT contab FROM compras_cafe_seco WHERE id = ?", Boolean.class, without))
                 .isFalse();
     }
 

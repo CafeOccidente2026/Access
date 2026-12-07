@@ -7,6 +7,7 @@ import {
   AccountingAccount,
   AccountingAccountRequest,
   AccountingBatch,
+  AccountingGenerateResult,
   AccountingSummaryRow,
   AgencyAccountingCode,
   AgencyAccountingCodeRequest,
@@ -22,9 +23,9 @@ export class AccountingService {
     return this.http.get<AccountingSummaryRow[]>(`${this.base}/summary`);
   }
 
-  /** Toma todo lo que esta en 0, guarda el .zip y lo marca en 1. */
-  generate(): Observable<AccountingBatch> {
-    return this.http.post<AccountingBatch>(`${this.base}/batches`, {});
+  /** Toma todo lo que esta en 0, guarda el .zip y lo marca en 1; avisa las agencias sin codigos que quedaron en 0. */
+  generate(): Observable<AccountingGenerateResult> {
+    return this.http.post<AccountingGenerateResult>(`${this.base}/batches`, {});
   }
 
   batches(): Observable<AccountingBatch[]> {
