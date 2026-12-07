@@ -30,8 +30,7 @@ public final class AccountingWorkbookWriter {
 
     public static byte[] workbook(AccountingFile file, List<AccountingLine> lines) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try {
-            Workbook wb = new Workbook(out, "CafeOccidente", "1.0");
+        try (Workbook wb = new Workbook(out, "CafeOccidente", "1.0")) {
             Worksheet ws = wb.newWorksheet(file.sheetName());
             List<String> headers = file == AccountingFile.DS
                     ? java.util.stream.Stream.concat(PLANO_COLUMNS.stream(), DS_EXTRA.stream()).toList()
@@ -44,7 +43,6 @@ public final class AccountingWorkbookWriter {
             for (AccountingLine l : lines) {
                 row(ws, r++, l, file);
             }
-            wb.finish();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
