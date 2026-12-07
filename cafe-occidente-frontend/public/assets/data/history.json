@@ -25,7 +25,9 @@
     "TERCERO": "Tercero",
     "REMESA": "Remesa",
     "COMPRA_ANUNCIADA": "Compra anunciada",
-    "COMPRA": "Compra (factura)"
+    "COMPRA": "Compra (factura)",
+    "CONTABILIZADO": "Contabilizado",
+    "PARAMETRO_CONTABLE": "Parámetro contable"
   },
   "actions": {
     "CREAR": "Crear",

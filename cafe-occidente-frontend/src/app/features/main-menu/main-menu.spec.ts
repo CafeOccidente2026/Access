@@ -110,9 +110,10 @@ describe('MainMenuComponent (HU-01, HU-06)', () => {
     expect(labels(el)).not.toContain('Registro de Control');
   });
 
-  it('RF-29 no se implementa (decision del area, 11-nov): Contabilizado ya no esta en el menu', () => {
-    expect(labels(render('ADMINISTRADOR'))).not.toContain('Contabilizado');
-    expect(JSON.stringify(menu)).not.toContain('Contabilizado');
+  it('RF-29 (7-dic, el area lo reabre): Contabilizado vuelve al menu, solo para el Administrador', () => {
+    expect(labels(render('ADMINISTRADOR'))).toContain('Contabilizado');
+    TestBed.resetTestingModule();
+    expect(labels(render('USUARIO'))).not.toContain('Contabilizado');
   });
 
   it('HU-06 CA-1: choosing an agency in the Agencias button sends it to the server', () => {

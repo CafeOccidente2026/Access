@@ -118,6 +118,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/history/history').then((m) => m.HistoryComponent),
       },
       {
+        // RF-29 Contabilizado (7-dic, el area lo reabre): solo el Administrador.
+        path: 'contabilizado',
+        data: { roles: ADMIN },
+        loadComponent: () => import('./features/accounting/accounting').then((m) => m.AccountingComponent),
+      },
+      {
         // 26-nov: registro de anulaciones para auditoria, solo el Administrador.
         path: 'consultar-anulaciones',
         data: { roles: ADMIN },

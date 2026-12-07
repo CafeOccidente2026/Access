@@ -1581,6 +1581,17 @@ def load_annulment_locks(cur, agency_id, desde):
     print(f"  Anulacion bloqueada: {sum(1 for p in purchases if p[0])} de {len(purchases)} compras.")
 
 
+def mark_access_accounted(cur, agency_id):
+    """RF-29 (7-dic): lo de Access ya se contabilizo en el central; entra con contab = 1 (V41 deja lo nuevo en 0).
+    Solo hay compras de Access en el punto: la carga se detiene si ya tenia compras (stop_if_point_loaded)."""
+    marked = {}
+    for table in ("compras_cafe_seco", "compras_cafe_verde", "compras_pasilla"):
+        cur.execute(f"UPDATE {table} SET contab = true WHERE agencia_id = %s AND NOT contab", (agency_id,))
+        marked[table] = cur.rowcount
+    print(f"  Contabilizadas (vienen de Access): {sum(marked.values())} compras.")
+    return marked
+
+
 def load_future_purchases(cur, agency_id, admin_user_id, today):
     """COMPRAS A FUTURO con saldo y entrega no vencida (decision del usuario); las vencidas solo se listan."""
     load, expired, settled = split_future_purchases(read_csv("compras_a_futuro_migrar.csv"), today)
@@ -1797,6 +1808,7 @@ def main():
             load_purchase_payment_splits(cur, agency_id, args.desde)
             load_annulment_locks(cur, agency_id, args.desde)
             load_future_purchases(cur, agency_id, admin_user_id, datetime.now(ACCESS_ZONE).date())
+            mark_access_accounted(cur, agency_id)
             set_consecutives(cur, agency_id)
             if args.admin_pruebas:
                 ensure_admin_eltambo(cur, agency_id)

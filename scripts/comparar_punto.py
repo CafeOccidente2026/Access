@@ -135,6 +135,8 @@ def compare(accdb, folder, base, api_url, username, password):
         ("Filas", "COMPRAS", len(compras), one("SELECT " + both.format(""))),
         ("Filas", "  anuladas", sum(r["forma_de_pago"] == "ANULADA" for r in compras),
          one("SELECT " + both.format(" AND estado='ANULADA'"))),
+        # RF-29 (7-dic): todo lo de Access entra contabilizado; ninguna compra del punto queda en 0.
+        ("Filas", "  sin contabilizar (debe ser 0)", 0, one("SELECT " + both.format(" AND NOT contab"))),
         # 28-nov: la carga trae todas las entradas con factura (tambien las de 0 kg), como Access.
         ("Filas", "INVENTARIO (entradas)", sum(1 for r in rows["inventario"] if r["factura"].strip() not in ("", "0")
                                                and not (r.get("remisión") or r.get("remision") or "").strip()),
