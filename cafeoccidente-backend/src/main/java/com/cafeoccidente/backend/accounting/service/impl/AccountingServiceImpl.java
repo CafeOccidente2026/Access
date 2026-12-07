@@ -4,6 +4,7 @@ import com.cafeoccidente.backend.accounting.dto.AccountingAccountRequest;
 import com.cafeoccidente.backend.accounting.dto.AccountingAccountResponse;
 import com.cafeoccidente.backend.accounting.dto.AccountingBatchResponse;
 import com.cafeoccidente.backend.accounting.dto.AccountingFile;
+import com.cafeoccidente.backend.accounting.dto.AccountingGenerateResponse;
 import com.cafeoccidente.backend.accounting.dto.AccountingLine;
 import com.cafeoccidente.backend.accounting.dto.AccountingPurchase;
 import com.cafeoccidente.backend.accounting.dto.AccountingSummaryRow;
@@ -36,6 +37,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -75,23 +77,30 @@ public class AccountingServiceImpl implements AccountingService {
 
     /**
      * Como Comando18 + macro Contabilizado del central: todo lo que esta en 0 (sin rango de fechas). Las anuladas en 0
-     * se marcan sin lineas (eliminaceros). Un contabilizado a la vez y con las compras bloqueadas: dos clics, dos
-     * pestanas o una anulacion al mismo tiempo no contabilizan dos veces lo mismo.
+     * se marcan sin lineas (eliminaceros). Una agencia sin sus codigos contables completos se deja por fuera: sus
+     * compras siguen en 0 y salen en el aviso; las demas se contabilizan (pedido del area, 7-dic). Un contabilizado a
+     * la vez y con las compras bloqueadas: dos clics, dos pestanas o una anulacion al mismo tiempo no contabilizan dos
+     * veces lo mismo.
      */
     @Override
     @Transactional
-    public AccountingBatchResponse generate() {
+    public AccountingGenerateResponse generate() {
         purchases.lockAccounting();
-        List<PendingPurchase> pending = purchases.lockPending();
+        List<PendingPurchase> allPending = purchases.lockPending();
+        Map<Long, AgencyAccountingCode> agencyCodes = codes.findAllById(
+                        allPending.stream().map(p -> p.purchase().agencyId()).collect(Collectors.toSet())).stream()
+                .filter(AgencyAccountingCode::isComplete)
+                .collect(Collectors.toMap(AgencyAccountingCode::getAgencyId, Function.identity()));
+        List<PendingPurchase> pending = allPending.stream()
+                .filter(p -> agencyCodes.containsKey(p.purchase().agencyId())).toList();
+        String warning = withoutCodesWarning(allPending.stream()
+                .filter(p -> !p.annulled() && !agencyCodes.containsKey(p.purchase().agencyId())).toList());
         List<PendingPurchase> valid = pending.stream().filter(p -> !p.annulled()).toList();
         if (valid.isEmpty()) {
-            throw new BusinessRuleException(NOTHING_PENDING);
+            throw new BusinessRuleException(warning == null ? NOTHING_PENDING : warning);
         }
-        Map<Long, AgencyAccountingCode> agencyCodes = codes.findAllById(
-                        valid.stream().map(p -> p.purchase().agencyId()).collect(Collectors.toSet())).stream()
-                .collect(Collectors.toMap(AgencyAccountingCode::getAgencyId, Function.identity()));
         List<AccountingAccount> lineAccounts = accounts.findAll();
-        validate(valid, agencyCodes, lineAccounts);
+        validate(valid, lineAccounts);
 
         List<AccountingPurchase> data = valid.stream().map(PendingPurchase::purchase).toList();
         List<AccountingLine> plano = AccountingLinesBuilder.build(AccountingFile.PLANO, data, lineAccounts, agencyCodes);
@@ -113,13 +122,27 @@ public class AccountingServiceImpl implements AccountingService {
         history.record(Entity.CONTABILIZADO, saved.getId(), Action.CREAR, null, null, Map.of(
                 "purchases", String.valueOf(valid.size()), "annulled", String.valueOf(pending.size() - valid.size()),
                 "planoLines", String.valueOf(plano.size()), "dsLines", String.valueOf(ds.size())));
-        return batches.findLatest().stream().filter(b -> b.id().equals(saved.getId())).findFirst().orElseThrow();
+        AccountingBatchResponse response = batches.findLatest().stream().filter(b -> b.id().equals(saved.getId()))
+                .findFirst().orElseThrow();
+        return new AccountingGenerateResponse(response, warning);
     }
 
-    /** Todo lo que falta, en un solo aviso; con algo pendiente no se genera ni se marca nada. */
-    private static void validate(List<PendingPurchase> valid, Map<Long, AgencyAccountingCode> agencyCodes,
-            List<AccountingAccount> lineAccounts) {
-        Set<String> withoutCodes = new TreeSet<>();
+    /** "Buesaco 2 (3 compras), ..." de las agencias sin codigos completos; null si no hay. */
+    private static String withoutCodesWarning(List<PendingPurchase> skipped) {
+        if (skipped.isEmpty()) {
+            return null;
+        }
+        Map<String, Long> byAgency = skipped.stream()
+                .collect(Collectors.groupingBy(PendingPurchase::agencyName, TreeMap::new, Collectors.counting()));
+        String agencies = byAgency.entrySet().stream()
+                .map(e -> e.getKey() + " (" + e.getValue() + (e.getValue() == 1 ? " compra)" : " compras)"))
+                .collect(Collectors.joining(", "));
+        return "No se contabilizaron las compras de: " + agencies
+                + ": faltan sus códigos contables (Contabilizado, Códigos por agencia).";
+    }
+
+    /** Lo que falta en las agencias con codigos, en un solo aviso; con algo pendiente no se genera ni se marca nada. */
+    private static void validate(List<PendingPurchase> valid, List<AccountingAccount> lineAccounts) {
         Set<String> withoutRegistrar = new LinkedHashSet<>();
         Set<String> withoutPercentage = new TreeSet<>();
         Set<String> withoutProduct = new LinkedHashSet<>();
@@ -128,10 +151,6 @@ public class AccountingServiceImpl implements AccountingService {
         for (PendingPurchase p : valid) {
             AccountingPurchase purchase = p.purchase();
             String invoice = "factura " + purchase.invoiceNumber() + " de " + p.agencyName();
-            AgencyAccountingCode code = agencyCodes.get(purchase.agencyId());
-            if (code == null || !code.isComplete()) {
-                withoutCodes.add(p.agencyName());
-            }
             if (isBlank(purchase.registrarIdNumber())) {
                 withoutRegistrar.add(invoice + " (usuario " + p.registrarUsername() + ")");
             }
@@ -149,7 +168,6 @@ public class AccountingServiceImpl implements AccountingService {
             }
         }
         List<String> problems = new ArrayList<>();
-        add(problems, withoutCodes, "Faltan los códigos contables de: %s (Contabilizado, Códigos por agencia).");
         add(problems, withoutRegistrar, "Falta la cédula de quien registró: %s (póngala en Usuarios).");
         add(problems, withoutPercentage, "Falta el porcentaje de retención del Registro de Control de: %s.");
         add(problems, withoutProduct, "Falta el producto de: %s.");
