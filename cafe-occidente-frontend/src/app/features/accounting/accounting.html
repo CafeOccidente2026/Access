@@ -75,17 +75,17 @@
           <tbody>
             <tr *ngFor="let c of codes()" class="border-b border-slate-100" [attr.data-agency]="c.agencyId">
               <td class="py-1 pr-2 whitespace-nowrap">{{ c.agencyName }}</td>
-              <td class="py-1 pr-2"><input class="w-44 rounded border border-slate-300 px-1" [(ngModel)]="c.fileAgencyName" /></td>
-              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.costCenter" /></td>
-              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.subCostCenter" /></td>
-              <td class="py-1 pr-2"><input type="number" class="w-14 rounded border border-slate-300 px-1" [(ngModel)]="c.sellerCode" /></td>
-              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.cityCode" /></td>
-              <td class="py-1 pr-2"><input type="number" class="w-20 rounded border border-slate-300 px-1" [(ngModel)]="c.warehouseCode" /></td>
-              <td class="py-1 pr-2"><input class="w-10 rounded border border-slate-300 px-1" maxlength="2" [(ngModel)]="c.voucherType" /></td>
-              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.voucherCode" /></td>
-              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.supportVoucherCode" /></td>
-              <td class="py-1 pr-2"><input class="w-28 rounded border border-slate-300 px-1" [(ngModel)]="c.sequenceSixAccount" /></td>
-              <td class="py-1 pr-2"><input class="w-36 rounded border border-slate-300 px-1" [(ngModel)]="c.sequenceSixDescription" /></td>
+              <td class="py-1 pr-2"><input class="w-44 rounded border border-slate-300 px-1" [(ngModel)]="c.fileAgencyName" [attr.aria-label]="p.codeColumns[1] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.costCenter" [attr.aria-label]="p.codeColumns[2] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.subCostCenter" [attr.aria-label]="p.codeColumns[3] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-14 rounded border border-slate-300 px-1" [(ngModel)]="c.sellerCode" [attr.aria-label]="p.codeColumns[4] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.cityCode" [attr.aria-label]="p.codeColumns[5] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-20 rounded border border-slate-300 px-1" [(ngModel)]="c.warehouseCode" [attr.aria-label]="p.codeColumns[6] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input class="w-10 rounded border border-slate-300 px-1" maxlength="2" [(ngModel)]="c.voucherType" [attr.aria-label]="p.codeColumns[7] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.voucherCode" [attr.aria-label]="p.codeColumns[8] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input type="number" class="w-16 rounded border border-slate-300 px-1" [(ngModel)]="c.supportVoucherCode" [attr.aria-label]="p.codeColumns[9] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input class="w-28 rounded border border-slate-300 px-1" [(ngModel)]="c.sequenceSixAccount" [attr.aria-label]="p.codeColumns[10] + ' ' + c.agencyName" /></td>
+              <td class="py-1 pr-2"><input class="w-36 rounded border border-slate-300 px-1" [(ngModel)]="c.sequenceSixDescription" [attr.aria-label]="p.codeColumns[11] + ' ' + c.agencyName" /></td>
               <td class="py-1 pr-2">{{ c.complete ? p.yes : p.no }}</td>
               <td class="py-1 pr-2"><app-button [label]="p.saveButton" variant="access" [disabled]="saving()" (pressed)="saveCode(c)"></app-button></td>
             </tr>
@@ -108,19 +108,19 @@
             <td class="py-1 pr-2">{{ a.type }}</td>
             <td class="py-1 pr-2">{{ a.sequence }}</td>
             <td class="py-1 pr-2">
-              <select class="rounded border border-slate-300 px-1" [(ngModel)]="a.concept">
+              <select class="rounded border border-slate-300 px-1" [(ngModel)]="a.concept" [attr.aria-label]="p.accountColumns[3] + ' ' + a.file + ' ' + a.type + ' ' + a.sequence">
                 <option *ngFor="let k of ['VR_INVENTARIO', 'APORTE_SOCIO', 'DESCUENTO_COOP', 'RETEFUENTE', 'DESCUENTO_FRO', 'NETO_A_PAGAR', 'OTROS_DESCUENTOS']" [value]="k">{{ k }}</option>
               </select>
             </td>
-            <td class="py-1 pr-2"><input class="w-72 rounded border border-slate-300 px-1" [(ngModel)]="a.description" /></td>
-            <td class="py-1 pr-2"><input class="w-28 rounded border border-slate-300 px-1" [(ngModel)]="a.account" /></td>
+            <td class="py-1 pr-2"><input class="w-72 rounded border border-slate-300 px-1" [(ngModel)]="a.description" [attr.aria-label]="p.accountColumns[4] + ' ' + a.file + ' ' + a.type + ' ' + a.sequence" /></td>
+            <td class="py-1 pr-2"><input class="w-28 rounded border border-slate-300 px-1" [(ngModel)]="a.account" [attr.aria-label]="p.accountColumns[5] + ' ' + a.file + ' ' + a.type + ' ' + a.sequence" /></td>
             <td class="py-1 pr-2">
-              <select class="rounded border border-slate-300 px-1" [(ngModel)]="a.debitCredit">
+              <select class="rounded border border-slate-300 px-1" [(ngModel)]="a.debitCredit" [attr.aria-label]="p.accountColumns[6] + ' ' + a.file + ' ' + a.type + ' ' + a.sequence">
                 <option value="D">D</option>
                 <option value="C">C</option>
               </select>
             </td>
-            <td class="py-1 pr-2"><input class="w-20 rounded border border-slate-300 px-1" [(ngModel)]="a.paymentForm" /></td>
+            <td class="py-1 pr-2"><input class="w-20 rounded border border-slate-300 px-1" [(ngModel)]="a.paymentForm" [attr.aria-label]="p.accountColumns[7] + ' ' + a.file + ' ' + a.type + ' ' + a.sequence" /></td>
             <td class="py-1 pr-2"><app-button [label]="p.saveButton" variant="access" [disabled]="saving()" (pressed)="saveAccount(a)"></app-button></td>
           </tr>
         </tbody>
