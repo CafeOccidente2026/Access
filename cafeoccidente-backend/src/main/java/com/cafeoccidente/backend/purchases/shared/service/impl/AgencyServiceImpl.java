@@ -25,9 +25,14 @@ public class AgencyServiceImpl implements AgencyService {
             + " EXISTS (SELECT 1 FROM registros_control r WHERE r.agencia_id = a.id AND r.activo) AS has_control_record,"
             + " ps.prefijo, a.prefijo_punto FROM agencias a LEFT JOIN prefijos_sugeridos ps ON ps.agencia_id = a.id"
             + " WHERE a.activa";
-    /** Tablas que guardan el anuncio con el prefijo del punto (V40). */
-    private static final List<String> ANNOUNCEMENT_TABLES =
-            List.of("compras_cafe_seco", "compras_cafe_verde", "compras_pasilla", "compras_anunciadas");
+    /** Las tablas que guardan el anuncio con el prefijo del punto (V40), cada una con su consulta fija. */
+    private static final String ANNOUNCEMENT_SET = " SET numero_anuncio = :prefix || substring(numero_anuncio FROM '([0-9]+)$')"
+            + " WHERE agencia_id = :id AND numero_anuncio ~ '^[^0-9]*[0-9]+$'";
+    private static final List<String> ANNOUNCEMENT_UPDATES = List.of(
+            "UPDATE compras_cafe_seco" + ANNOUNCEMENT_SET,
+            "UPDATE compras_cafe_verde" + ANNOUNCEMENT_SET,
+            "UPDATE compras_pasilla" + ANNOUNCEMENT_SET,
+            "UPDATE compras_anunciadas" + ANNOUNCEMENT_SET);
 
     private final AgencyRepository agencyRepository;
     private final NamedParameterJdbcTemplate jdbc;
@@ -79,10 +84,8 @@ public class AgencyServiceImpl implements AgencyService {
         String before = agency.getPointPrefix();
         agency.setPointPrefix(prefix);
         agencyRepository.saveAndFlush(agency);
-        for (String table : ANNOUNCEMENT_TABLES) {
-            jdbc.update("UPDATE " + table + " SET numero_anuncio = :prefix || substring(numero_anuncio FROM '([0-9]+)$')"
-                    + " WHERE agencia_id = :id AND numero_anuncio ~ '^[^0-9]*[0-9]+$'", Map.of("prefix", prefix, "id", id));
-        }
+        Map<String, Object> params = Map.of("prefix", prefix, "id", id);
+        ANNOUNCEMENT_UPDATES.forEach(sql -> jdbc.update(sql, params));
         history.record(Entity.AGENCIA, id, Action.MODIFICAR, id,
                 before == null ? Map.of() : Map.of("pointPrefix", before), Map.of("pointPrefix", prefix));
         return list().stream().filter(a -> a.id().equals(id)).findFirst()
