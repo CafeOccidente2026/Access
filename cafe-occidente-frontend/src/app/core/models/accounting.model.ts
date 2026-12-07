@@ -19,6 +19,12 @@ export interface AccountingBatch {
   readonly dsLines: number;
 }
 
+/** Lo que dejo Generar; warning: agencias sin codigos contables que quedaron por contabilizar (null si no hubo). */
+export interface AccountingGenerateResult {
+  readonly batch: AccountingBatch;
+  readonly warning: string | null;
+}
+
 /** Una linea de ArchPlano o ArchPlanoDS para un tipo de compra (RP, LF o CV). */
 export interface AccountingAccount {
   readonly id: number;
