@@ -101,7 +101,7 @@ describe('DryCoffeeFormComponent - gate REQUIRED de la cascada', () => {
       specialInfo: () =>
         of({
           productCode: '0110002000002',
-          announcementNumber: 'SDBU-32',
+          announcementNumber: 'BU32',
           announcementDate: '2026-09-23',
           basePriceLoad: 1113500,
           defectiveUnitPrice: 0,
@@ -463,7 +463,7 @@ describe('DryCoffeeFormComponent - gate REQUIRED de la cascada', () => {
 
     fillCommon();
 
-    expect(viewField('announcement').value).toBe('BU-32');
+    expect(viewField('announcement').value).toBe('BU32');
     expect(viewField('productCode').value).toBe('0110002000002');
     expect(viewField('associated').value).toBe('NO ASOCIADO');
     component.model['idType'] = 'S';

@@ -6,7 +6,7 @@ import { PurchaseQueryDetail } from '../../core/models/purchase-query.model';
 /** Compras de ejemplo para las pruebas de Consultar Compras (una por modulo). */
 const header = {
   purchaseDate: '2026-10-29', agencyName: 'Buesaco 1', fundCode: 'RP', productCode: '0110002000002',
-  announcementNumber: 'SDBU-4', announcementDate: '2026-10-29', idNumber: '990006003', firstName: 'PRUEBA',
+  announcementNumber: 'BU4', announcementDate: '2026-10-29', idNumber: '990006003', firstName: 'PRUEBA',
   lastName: 'CONSULTA', growerType: 'C', address: 'VEREDA', cellphone: '3001112233', paymentMethod: 'MIXTO',
   checkNumber: '4321', purchasePoint: 'BUESACO', prefix: 'SDBU', dianResolution: '1', resolutionDate: '2026-01-01',
   resolutionFrom: 1, resolutionTo: 99999, validity: 12, bagsCount: 5, grossKg: 1000, tareKg: 0, costs: 0,

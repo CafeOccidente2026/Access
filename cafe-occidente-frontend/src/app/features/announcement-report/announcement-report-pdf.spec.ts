@@ -12,7 +12,7 @@ const text = content.pdf;
 function row(over: Partial<PurchaseReportRow>): PurchaseReportRow {
   return {
     module: 'DRY', invoiceNumber: 1, purchaseDate: '2026-05-09', agencyName: 'EL TAMBO', fundCode: 'LF', prefix: 'SDTA',
-    specialType: 'NESPRESSO', productCode: '0110001000007', productName: null, announcementNumber: 'SDTA-3443',
+    specialType: 'NESPRESSO', productCode: '0110001000007', productName: null, announcementNumber: 'TA3443',
     idNumber: '99286462', firstName: 'MARIA', lastName: 'PRUEBA', greenKg: null, netKg: 100, factor: 90, unitPrice: 19115,
     grossValue: 1911500, inventoryValue: 1911500, associateContribution: 0, cooperativeDiscount: 0, freightDiscount: 0,
     withholding: 0, otherDiscounts: 0, netToPay: 1911500, paymentMethod: 'EFECTIVO', status: 'VALIDA', announcementDate: '2026-05-09', ...over,
@@ -26,12 +26,12 @@ describe('announcement report', () => {
     const blocks = groupByAnnouncement([
       row({ invoiceNumber: 3, productCode: 'B' }),
       row({ invoiceNumber: 1, productCode: 'A' }),
-      row({ invoiceNumber: 2, module: 'GREEN', announcementNumber: 'SDTA-3444', specialType: 'CV' }),
+      row({ invoiceNumber: 2, module: 'GREEN', announcementNumber: 'TA3444', specialType: 'CV' }),
       row({ invoiceNumber: 4, productCode: 'A' }),
-      row({ invoiceNumber: 5, module: 'HUSK', announcementNumber: 'SDTA-3445', specialType: 'PASILLA' }),
+      row({ invoiceNumber: 5, module: 'HUSK', announcementNumber: 'TA3445', specialType: 'PASILLA' }),
     ]);
 
-    expect(blocks.map((b) => `${b.announcementNumber} ${b.specialType}`)).toEqual(['TA-3443 NESPRESSO', 'TA-3444 CV', 'TA-3445 PASILLA']);
+    expect(blocks.map((b) => `${b.announcementNumber} ${b.specialType}`)).toEqual(['TA3443 NESPRESSO', 'TA3444 CV', 'TA3445 PASILLA']);
     expect(blocks[0].groups.map((g) => [g.productCode, g.rows.map((p) => p.invoiceNumber)])).toEqual([
       ['A', [1, 4]],
       ['B', [3]],
@@ -61,7 +61,7 @@ describe('announcement report', () => {
   });
 
   it('RN-24.4: one PDF, summary first and detail after, each block on its own page', () => {
-    const doc = buildAnnouncementReportDoc([row({}), row({ invoiceNumber: 2, announcementNumber: 'SDTA-3444' })], '9/05/2026', text);
+    const doc = buildAnnouncementReportDoc([row({}), row({ invoiceNumber: 2, announcementNumber: 'TA3444' })], '9/05/2026', text);
     const titles = JSON.stringify(doc.content).match(/"text":"(RESUMEN ANUNCIO|ANUNCIO)"/g);
     expect(titles).toEqual([
       '"text":"RESUMEN ANUNCIO"', '"text":"RESUMEN ANUNCIO"', '"text":"ANUNCIO"', '"text":"ANUNCIO"',
@@ -92,15 +92,15 @@ describe('announcement report', () => {
 /** Prueba del 19-nov: los dos reportes como las fotos del 3590 NESPRESSO de El Ingenio (docs/referencia-reportes). */
 describe('Generar Reporte Anuncio como Access', () => {
   const rows = [
-    row({ invoiceNumber: 31307, announcementNumber: 'SDIN-3590', specialType: 'NESPRESSO - FTUSA', agencyName: 'El Ingenio',
+    row({ invoiceNumber: 31307, announcementNumber: 'IN3590', specialType: 'NESPRESSO - FTUSA', agencyName: 'El Ingenio',
       productCode: '0110002000001', productName: 'CAFÉ R.P. NESS - FTUSA', netKg: 200, factor: 89.29, firstName: 'EDILIO JOSE',
       lastName: 'AGREDA PAZ', growerFirstName: 'EDILIO', growerFirstLastName: 'AGREDA', announcementDate: '2026-11-15',
       purchaseDate: '2026-11-15', trustedName: 'LUIS FIEL ROSERO', grossValue: 3521200, netToPay: 3493030 }),
-    row({ invoiceNumber: 31308, announcementNumber: 'SDIN-3590', specialType: 'NESPRESSO - FTUSA', agencyName: 'El Ingenio',
+    row({ invoiceNumber: 31308, announcementNumber: 'IN3590', specialType: 'NESPRESSO - FTUSA', agencyName: 'El Ingenio',
       productCode: '0110002000001', productName: 'CAFÉ R.P. NESS - FTUSA', netKg: 45, factor: 102.94, firstName: 'HERNAN',
       lastName: 'MARTINEZ', announcementDate: '2026-11-15', purchaseDate: '2026-11-15', trustedName: 'LUIS FIEL ROSERO',
       grossValue: 740565, netToPay: 725754, status: 'ANULADA', paymentMethod: 'ANULADA' }),
-    row({ invoiceNumber: 31400, announcementNumber: 'SDIN-3591', specialType: 'RN', agencyName: 'El Ingenio',
+    row({ invoiceNumber: 31400, announcementNumber: 'IN3591', specialType: 'RN', agencyName: 'El Ingenio',
       announcementDate: '2026-11-16', purchaseDate: '2026-11-16' }),
   ];
   const content = (doc: { content: unknown }) => JSON.stringify(doc.content);
@@ -119,14 +119,13 @@ describe('Generar Reporte Anuncio como Access', () => {
     expect(tables(detail)[0][0].map((c) => c.text)).toEqual(text.detailColumns);
   });
 
-  it('heads each sheet with ANUNCIO, the number and the special, the agency and the date of the announcement', () => {
+  it('heads each sheet with ANUNCIO, the number with the point prefix (7-dic) and the special, the agency and the date', () => {
     const json = content(buildAnnouncementSummaryDoc(rows, text));
     expect(json).toContain('"text":"ANUNCIO"');
-    expect(json).toContain('"text":"3590 NESPRESSO - FTUSA"');
+    expect(json).toContain('"text":"IN3590 NESPRESSO - FTUSA"');
     expect(json).toContain('EL INGENIO');
     expect(json).toContain('15/11/2026');
-    expect(json).toContain('"text":"3591 RN"');
-    expect(json).not.toContain('SDIN-3590');
+    expect(json).toContain('"text":"IN3591 RN"');
   });
 
   it('detallado: no Anun column, first name and first surname as in Access, FP is the state of the purchase', () => {
