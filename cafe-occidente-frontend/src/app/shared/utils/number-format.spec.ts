@@ -105,11 +105,10 @@ describe('validateWholeNumberField', () => {
 });
 
 describe('stripAnnouncementPrefix', () => {
-  it('keeps only the number after the last dash', () => {
+  it('keeps only the number, without the point prefix', () => {
+    expect(stripAnnouncementPrefix('YA4556')).toBe('4556');
+    expect(stripAnnouncementPrefix('PÑ4553')).toBe('4553');
     expect(stripAnnouncementPrefix('SDBU-3500')).toBe('3500');
-  });
-
-  it('returns the value unchanged when there is no dash', () => {
     expect(stripAnnouncementPrefix('3500')).toBe('3500');
   });
 });
@@ -195,10 +194,9 @@ describe('formatos de pantalla', () => {
     expect(formatDate(null)).toBe('');
   });
 
-  it('R4 (17-nov): the announcement shows with the point identifier, without the support document "SD"', () => {
-    expect(announcementDisplay('SDTA-3738')).toBe('TA-3738');
-    expect(announcementDisplay('SDB2-12')).toBe('B2-12');
-    expect(announcementDisplay('3738')).toBe('3738');
+  it('7-dic: the announcement shows as the server keeps it, point prefix and number like Access', () => {
+    expect(announcementDisplay('YA4556')).toBe('YA4556');
+    expect(announcementDisplay('PÑ4553')).toBe('PÑ4553');
     expect(announcementDisplay(null)).toBe('');
   });
 });

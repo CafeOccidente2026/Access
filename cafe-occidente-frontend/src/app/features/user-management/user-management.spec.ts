@@ -291,6 +291,50 @@ describe('UserManagementComponent', () => {
     expect(el.querySelector('[data-testid="edit-user"] input[type="password"]')?.getAttribute('autocomplete')).toBe('new-password');
   });
 
+  it('7-dic: choosing the agency shows its point prefix; saving sends it once and the list shows the new one', () => {
+    const pending = new Subject<unknown>();
+    const updatePointPrefix = vi.fn(() => pending);
+    TestBed.overrideProvider(AgencyService, { useValue: {
+      list: () => of([{ id: 1, name: 'Buesaco', pointPrefix: 'BU' }, { id: 7, name: 'Santa María', pointPrefix: null }]),
+      create: createAgency, updatePointPrefix } });
+    const fixture = TestBed.createComponent(UserManagementComponent);
+    const component = fixture.componentInstance;
+
+    component.choosePrefixAgency(1);
+    expect(component.pointPrefix).toBe('BU');
+    component.choosePrefixAgency(7);
+    expect(component.pointPrefix).toBe('');
+    component.pointPrefix = 'stm';
+    component.savePointPrefix();
+    component.savePointPrefix();
+    expect(updatePointPrefix).toHaveBeenCalledTimes(1);
+    expect(updatePointPrefix).toHaveBeenCalledWith(7, 'stm');
+    pending.next({ id: 7, name: 'Santa María', pointPrefix: 'STM' });
+    pending.complete();
+
+    expect(component.pointPrefix).toBe('STM');
+    expect(component.agencies().map((a) => a.pointPrefix)).toEqual(['BU', 'STM']);
+    expect(component.agencyNotice()).toBe(content.pointPrefixSavedNotice);
+  });
+
+  it('7-dic: without agency or prefix nothing is sent; the server message is shown', () => {
+    const updatePointPrefix = vi.fn(() => throwError(() => new HttpErrorResponse({
+      status: 400, error: { message: 'El prefijo del punto lleva de 1 a 5 letras, sin números (ej. YA)' } })));
+    TestBed.overrideProvider(AgencyService, { useValue: {
+      list: () => of([{ id: 1, name: 'Buesaco', pointPrefix: 'BU' }]), create: createAgency, updatePointPrefix } });
+    const component = TestBed.createComponent(UserManagementComponent).componentInstance;
+
+    component.savePointPrefix();
+    component.choosePrefixAgency(1);
+    component.pointPrefix = '  ';
+    component.savePointPrefix();
+    expect(updatePointPrefix).not.toHaveBeenCalled();
+
+    component.pointPrefix = 'YA1';
+    component.savePointPrefix();
+    expect(component.agencyError()).toBe('El prefijo del punto lleva de 1 a 5 letras, sin números (ej. YA)');
+  });
+
   it('creating an agency is optional: an empty name does nothing', () => {
     const component = TestBed.createComponent(UserManagementComponent).componentInstance;
     component.createAgency();
