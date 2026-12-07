@@ -71,8 +71,10 @@ class AccountingAcceptanceTest {
         for (AccountingFile file : AccountingFile.values()) {
             byte[] generated = AccountingWorkbookWriter.workbook(file,
                     AccountingLinesBuilder.build(file, purchases, accounts.findAll(), byId));
-            Map<String, Map<String, String>> expected = read(Files.newInputStream(
-                    FOLDER.resolve(file.sheetName() + ".xlsx")), file, problems);
+            Map<String, Map<String, String>> expected;
+            try (InputStream access = Files.newInputStream(FOLDER.resolve(file.sheetName() + ".xlsx"))) {
+                expected = read(access, file, problems);
+            }
             Map<String, Map<String, String>> actual = read(new ByteArrayInputStream(generated), file, problems);
             compare(file, expected, actual, withoutCity, problems);
         }

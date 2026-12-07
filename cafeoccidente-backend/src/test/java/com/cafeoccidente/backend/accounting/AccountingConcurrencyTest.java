@@ -74,7 +74,9 @@ class AccountingConcurrencyTest {
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
             try {
-                start.await(10, TimeUnit.SECONDS);
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    return "no arranco";
+                }
                 AccountingBatchResponse batch = service.generate();
                 cleanup.add(() -> {
                     jdbc.update("DELETE FROM historial_cambios WHERE entidad = 'CONTABILIZADO' AND entidad_id = ?",
