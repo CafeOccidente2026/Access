@@ -85,6 +85,7 @@ class RemissionServiceImplTest {
         Agency agency = new Agency();
         agency.setId(1L);
         agency.setName("Buesaco");
+        agency.setPointPrefix("BU");
         return agency;
     }
 
@@ -214,18 +215,18 @@ class RemissionServiceImplTest {
     }
 
     @Test
-    void theRemissionAndItsRemittanceShareThePrefixAndTheAgencyConsecutive() {
+    void theRemissionAndItsRemittanceShareThePointPrefixAndTheAgencyConsecutive() {
         mockCommonSaves();
         movement(10L, "100.00");
 
         RemissionResponse response = service.create(request(10L));
 
-        assertThat(response.displayNumber()).isEqualTo("SDBU-969");
+        assertThat(response.displayNumber()).isEqualTo("BU0969");
         assertThat(response.status()).isEqualTo("VIGENTE");
         assertThat(response.remittanceId()).isEqualTo(55L);
-        verify(remittances).insert(eq(1L), eq(1L), eq(969), eq("SDBU-969"), eq("RN"), eq(12), eq("USADO"), any(), any());
+        verify(remittances).insert(eq(1L), eq(1L), eq(969), eq("BU0969"), eq("RN"), eq(12), eq("USADO"), any(), any());
         verify(remittances).assign(AnnulmentModule.DRY, List.of(110L), 55L);
-        verify(remittances).addPackagingExit(1L, "SDBU-969", "USADO", "98765", 12);
+        verify(remittances).addPackagingExit(1L, "BU0969", "USADO", "98765", 12);
     }
 
     @Test
@@ -243,9 +244,18 @@ class RemissionServiceImplTest {
     }
 
     @Test
-    void displayNumberIsPrefixAndConsecutive() {
-        assertThat(RemissionServiceImpl.displayNumber("SDTA", 125)).isEqualTo("SDTA-125");
-        assertThat(RemissionServiceImpl.displayNumber("SDTA", 10000)).isEqualTo("SDTA-10000");
+    void anAgencyWithoutPointPrefixDoesNotCreateTheRemission() {
+        mockCommonSaves();
+        movement(10L, "100.00");
+        Agency withoutPrefix = agency();
+        withoutPrefix.setPointPrefix(null);
+        when(agencyRepository.findById(1L)).thenReturn(Optional.of(withoutPrefix));
+
+        assertThatThrownBy(() -> service.create(request(10L)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("prefijo del punto");
+        verify(consecutives, never()).take(any());
+        verify(remissionRepository, never()).save(any());
     }
 
     private RemissionResponse dispatch(String quantity) {
