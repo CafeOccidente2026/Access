@@ -27,6 +27,7 @@ public class UserActivityRepository {
             new String[] {"compras_pasilla", "creado_por_usuario_id"},
             new String[] {"compras_pasilla", "anulado_por_usuario_id"},
             new String[] {"compras_pasilla", "corregida_por_usuario_id"},
+            new String[] {"contabilizaciones", "creado_por_usuario_id"},
             new String[] {"historial_cambios", "usuario_id"},
             new String[] {"permisos", "concedido_por"},
             new String[] {"remesas", "creado_por_usuario_id"},
