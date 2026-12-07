@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.dhatim.fastexcel.Workbook;
@@ -30,10 +31,11 @@ public final class AccountingWorkbookWriter {
 
     public static byte[] workbook(AccountingFile file, List<AccountingLine> lines) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (Workbook wb = new Workbook(out, "CafeOccidente", "1.0")) {
-            Worksheet ws = wb.newWorksheet(file.sheetName());
+        // La hoja se cierra antes que el libro (try-with-resources cierra en orden inverso).
+        try (Workbook wb = new Workbook(out, "CafeOccidente", "1.0");
+                Worksheet ws = wb.newWorksheet(file.sheetName())) {
             List<String> headers = file == AccountingFile.DS
-                    ? java.util.stream.Stream.concat(PLANO_COLUMNS.stream(), DS_EXTRA.stream()).toList()
+                    ? Stream.concat(PLANO_COLUMNS.stream(), DS_EXTRA.stream()).toList()
                     : PLANO_COLUMNS;
             for (int c = 0; c < headers.size(); c++) {
                 ws.value(0, c, headers.get(c));
