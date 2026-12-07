@@ -84,10 +84,15 @@
       <version>2.8.5</version>
     </dependency>
 
-    <!-- Lectura del Excel de Actualiza Cupos NESS (HU-54); el escritor solo en pruebas, para armar los .xlsx -->
+    <!-- Lectura del Excel de Actualiza Cupos NESS (HU-54) y escritura de ArchPlano y ArchPlanoDS (RF-29) -->
     <dependency>
       <groupId>org.dhatim</groupId>
       <artifactId>fastexcel-reader</artifactId>
+      <version>0.20.2</version>
+    </dependency>
+    <dependency>
+      <groupId>org.dhatim</groupId>
+      <artifactId>fastexcel</artifactId>
       <version>0.20.2</version>
     </dependency>
 
@@ -113,12 +118,6 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.dhatim</groupId>
-      <artifactId>fastexcel</artifactId>
-      <version>0.20.2</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
