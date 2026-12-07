@@ -2,7 +2,9 @@ import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interface
 
 import { PurchaseReportRow } from '../../core/models/purchase-report.model';
 import { cooperativeNit } from '../../shared/utils/nit';
-import { announcementDisplay, formatDate, formatDisplayNumber, formatMoney, formatThousands } from '../../shared/utils/number-format';
+import {
+  announcementDisplay, formatDate, formatDisplayNumber, formatMoney, formatThousands, stripAnnouncementPrefix,
+} from '../../shared/utils/number-format';
 
 /**
  * Reportes "RESUMEN ANUNCIO" y "ANUNCIO" (detallado) de Access (macro "Imprimir Anuncio",
@@ -120,7 +122,7 @@ export function groupByAnnouncement(rows: Row[]): AnnouncementBlock[] {
     const first = blockRows[0];
     return {
       announcementNumber: announcementDisplay(first.announcementNumber),
-      number: first.announcementNumber.slice(first.announcementNumber.lastIndexOf('-') + 1),
+      number: stripAnnouncementPrefix(first.announcementNumber),
       specialType: first.specialType,
       agencyName: first.agencyName,
       date: first.announcementDate ?? first.purchaseDate,
@@ -329,7 +331,7 @@ function announcementSheets(rows: Row[], text: AnnouncementReportText,
     pageOrientation: 'landscape',
     pageMargins: [20, 20, 20, 30],
     content: blocks.flatMap((block, i): Content[] => [
-      pageHeader(text.detailTitle, `${block.number} ${block.specialType}`, block.agencyName.toUpperCase(),
+      pageHeader(text.detailTitle, `${block.announcementNumber} ${block.specialType}`, block.agencyName.toUpperCase(),
         [{ text: `${text.dateLabel}  `, bold: true }, shortDate(block.date)], i > 0, text),
       table(block),
       signatures(text, block.trustedName),

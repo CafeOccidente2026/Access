@@ -88,7 +88,7 @@ class AnnouncementAgencyIntegrationTest {
 
     @Test
     void theListsOfBuesacoDoNotShowTheAnnouncementOfElTambo() throws Exception {
-        String number = "-" + tamboNumber;
+        String number = "TA" + tamboNumber;
         mockMvc.perform(get("/api/purchases/future/announcements").param("specialType", "RN").header("Authorization", tambo))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[*].announcementNumber", hasItem(endsWith(number))));
         mockMvc.perform(get("/api/purchases/future/announcements").param("specialType", "RN").header("Authorization", buesaco))
@@ -140,7 +140,7 @@ class AnnouncementAgencyIntegrationTest {
                 + " cedula, nombres, tipo, direccion, especial, kilos, saldo, fecha_entrega, pr_alm_sana, pr_alm_defec,"
                 + " bonificacion, costos, pr_inc_calidad, pr_base_cps, creado_por_usuario_id) VALUES (now(), ?, ?, CURRENT_DATE,"
                 + " ?, 'PRUEBA', 'C', 'VEREDA', 'RN', 100, 100, CURRENT_DATE, 0, 0, 0, 0, 0, 0, ?) RETURNING id",
-                Long.class, EL_TAMBO, "SDTA-" + tamboNumber, SELLER, owner);
+                Long.class, EL_TAMBO, "TA" + tamboNumber, SELLER, owner);
         String purchase = "{\"fundId\": %d, \"specialType\": \"RN\", \"idNumber\": \"%s\", \"bagsCount\": 5, \"grossKg\": 1000,"
                 + " \"tareKg\": 0, \"totalStoredWeight\": 200, \"defectiveStoredWeight\": 10, \"penalty\": 0,"
                 + " \"freightDiscount\": 0, \"otherDiscounts\": 0, \"futurePurchaseId\": %d, \"deliveryKg\": 100}";
@@ -148,6 +148,6 @@ class AnnouncementAgencyIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(purchase.formatted(rp, SELLER, future)))
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/purchases/future/pending").header("Authorization", buesaco))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[*].announcementNumber", not(hasItem(endsWith("-" + tamboNumber)))));
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].announcementNumber", not(hasItem(endsWith("TA" + tamboNumber)))));
     }
 }

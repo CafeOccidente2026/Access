@@ -1,5 +1,6 @@
 package com.cafeoccidente.backend.purchases.future.service.impl;
 
+import com.cafeoccidente.backend.common.exception.BusinessRuleException;
 import com.cafeoccidente.backend.common.security.CurrentAgencyProvider;
 import com.cafeoccidente.backend.history.service.ChangeHistoryService;
 import com.cafeoccidente.backend.history.service.ChangeHistoryService.Action;
@@ -10,6 +11,7 @@ import com.cafeoccidente.backend.purchases.future.entity.FuturePurchase;
 import com.cafeoccidente.backend.purchases.future.repository.FuturePurchaseRepository;
 import com.cafeoccidente.backend.purchases.future.service.FuturePurchaseRestoreService;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -47,19 +49,34 @@ public class FuturePurchaseRestoreServiceImpl implements FuturePurchaseRestoreSe
     public List<FuturePurchaseRestoreRow> restore(String idNumber) {
         Long agencyId = currentAgencyProvider.currentAgencyId();
         // Bloqueadas: una factura que llegue mientras tanto espera y luego descuenta del saldo ya recalculado.
-        return futurePurchaseRepository.lockByAgencyIdAndIdNumber(agencyId, idNumber).stream()
-                .map(purchase -> {
-                    FuturePurchaseRestoreRow row = row(purchase);
-                    if (row.currentBalance().compareTo(row.recalculatedBalance()) != 0) {
-                        purchase.setRemainingKg(row.recalculatedBalance());
-                        futurePurchaseRepository.save(purchase);
-                        history.record(Entity.COMPRA_ANUNCIADA, purchase.getId(), Action.RESTAURAR, agencyId,
-                                Map.of("remainingKg", row.currentBalance().toPlainString()),
-                                Map.of("remainingKg", row.recalculatedBalance().toPlainString()));
-                    }
-                    return row;
-                })
-                .toList();
+        List<FuturePurchase> purchases = futurePurchaseRepository.lockByAgencyIdAndIdNumber(agencyId, idNumber);
+        List<FuturePurchaseRestoreRow> rows = purchases.stream().map(this::row).toList();
+        List<String> fromAccess = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            if (purchases.get(i).isFromAccess() && changes(rows.get(i))) {
+                fromAccess.add(rows.get(i).announcementNumber());
+            }
+        }
+        if (!fromAccess.isEmpty()) {
+            throw new BusinessRuleException("No se restaura: " + String.join(", ", fromAccess) + " viene de Access y"
+                    + " el saldo se recalcularía sin las entregas hechas en Access. No se cambió nada.");
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            FuturePurchaseRestoreRow row = rows.get(i);
+            if (changes(row)) {
+                FuturePurchase purchase = purchases.get(i);
+                purchase.setRemainingKg(row.recalculatedBalance());
+                futurePurchaseRepository.save(purchase);
+                history.record(Entity.COMPRA_ANUNCIADA, purchase.getId(), Action.RESTAURAR, agencyId,
+                        Map.of("remainingKg", row.currentBalance().toPlainString()),
+                        Map.of("remainingKg", row.recalculatedBalance().toPlainString()));
+            }
+        }
+        return rows;
+    }
+
+    private static boolean changes(FuturePurchaseRestoreRow row) {
+        return row.currentBalance().compareTo(row.recalculatedBalance()) != 0;
     }
 
     private FuturePurchaseRestoreRow row(FuturePurchase purchase) {

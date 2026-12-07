@@ -168,7 +168,7 @@ class QuotaPurchaseConcurrencyTest {
         assertThat(second).failsWithin(10, TimeUnit.SECONDS).withThrowableOfType(ExecutionException.class)
                 .withCauseInstanceOf(BusinessRuleException.class);
         assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(kilos_netos), 0) FROM compras_cafe_seco WHERE agencia_id = ?"
-                + " AND numero_anuncio LIKE ?", BigDecimal.class, AGENCY, "%-" + announcementNumber))
+                + " AND numero_anuncio LIKE ?", BigDecimal.class, AGENCY, "BU" + announcementNumber))
                 .isEqualByComparingTo(KG);
     }
 

@@ -39,6 +39,11 @@ def main():
     assert remittance_note(mixed["TA1"]) == "En Access tenía compras de RP y LF"
     assert remittance_note(mixed["TA3"]) is None
     assert "En Access tenía compras de RP y LF" in load_sql(4, mixed)
+    # 7-dic: en la misma transaccion, la agencia toma el prefijo del punto de sus remesas de Access (como V40).
+    assert load_sql(4, mixed).endswith("UPDATE agencias SET prefijo_punto = prefijo_punto_de_access(id)"
+                                       " WHERE id = 4 AND prefijo_punto IS NULL; COMMIT;")
+    # 4-dic: toda remesa cargada queda marcada de Access (V39): la web no la deja desmarcar.
+    assert load_sql(4, mixed).count("observacion, de_access) SELECT") == load_sql(4, mixed).count(", true FROM fondos f") == 3
 
     # 25-nov: una compra anulada dentro de una remesa de Access se carga tal cual (Samaniego 69962 en SA707), con la
     # observacion en la cabecera; la remesa no queda pendiente.

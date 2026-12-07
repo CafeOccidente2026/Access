@@ -5,7 +5,7 @@ nada): python scripts/test_ajustar_consecutivo_remision.py
 Usa numeros inventados (TA0997 a TA0999, TA9999, SDXX-RP-0012, SDXX-15) sobre agencias que ya existen en la base de pruebas.
 """
 
-from ajustar_consecutivo_remision import adjust_remission_counters, connect
+from ajustar_consecutivo_remision import adjust_remission_counters, connect, next_remission
 from migrar_punto import set_remission_counter
 
 
@@ -22,6 +22,10 @@ def remittance(cur, agency, number):
 
 
 def main():
+    # 7-dic: la proxima remision se muestra como la arma la web, prefijo del punto y 4 cifras.
+    assert next_remission("YA", 610) == "YA0611"
+    assert next_remission("PÑ", 707) == "PÑ0708"
+    assert next_remission(None, 5) == "(sin prefijo del punto)0006"
     conn = connect("cafeoccidente_test")
     try:
         with conn.cursor() as cur:

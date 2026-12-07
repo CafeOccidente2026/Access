@@ -246,6 +246,34 @@
         <app-button [label]="p.createAgencyButton" variant="access" [disabled]="saving()" (pressed)="createAgency()"></app-button>
       </div>
     </section>
+
+    <section class="flex flex-col gap-3" data-testid="point-prefix">
+      <h2 class="text-sm font-semibold text-slate-700">{{ p.pointPrefixSectionTitle }}</h2>
+      <label class="flex items-center gap-2 text-sm">
+        <span class="w-32 shrink-0 font-medium text-slate-700">{{ p.agencyLabel }}:</span>
+        <select
+          data-field-key="prefixAgencyId"
+          class="w-full min-w-[100px] rounded border border-slate-300 bg-white px-2 py-1 text-sm text-slate-800 shadow-sm focus:border-blue-400 focus:outline-none"
+          [ngModel]="prefixAgencyId"
+          (ngModelChange)="choosePrefixAgency($event)"
+        >
+          <option *ngFor="let agency of agencies()" [ngValue]="agency.id">{{ agency.name }} ({{ agency.pointPrefix || p.noPointPrefix }})</option>
+        </select>
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <span class="w-32 shrink-0 font-medium text-slate-700">{{ p.pointPrefixLabel }}:</span>
+        <input
+          data-field-key="pointPrefix"
+          maxlength="5"
+          class="w-full min-w-[100px] rounded border border-slate-300 bg-white px-2 py-1 text-sm uppercase text-slate-800 shadow-sm focus:border-blue-400 focus:outline-none"
+          [(ngModel)]="pointPrefix"
+          (keydown.enter)="savePointPrefix()"
+        />
+      </label>
+      <div class="flex justify-end">
+        <app-button [label]="p.savePointPrefixButton" variant="access" [disabled]="saving()" (pressed)="savePointPrefix()"></app-button>
+      </div>
+    </section>
   </div>
 </app-access-window>
 <app-confirm-dialog *ngIf="editError() as m" [message]="m" (confirmed)="editError.set(null)"></app-confirm-dialog>

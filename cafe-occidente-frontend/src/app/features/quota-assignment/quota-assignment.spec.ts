@@ -25,7 +25,7 @@ describe('QuotaAssignmentComponent', () => {
   const candidate = {
     announcement: {
       id: 1,
-      announcementNumber: 'SDBU-32',
+      announcementNumber: 'BU32',
       announcementDate: '2026-09-23',
       basePriceLoad: 1200000,
       defectiveUnitPrice: 0,
@@ -39,7 +39,7 @@ describe('QuotaAssignmentComponent', () => {
     deliveredKg: 200,
     quotaKg: 0,
   };
-  const label = 'BU-32 · RN · 1.200.000';
+  const label = 'BU32 · RN · 1.200.000';
   const saved = { id: 9, agencyId: 1, announcementNumber: 32, announcementDate: '2026-09-23', specialType: 'RN', assignedQuota: 576.7, deliveredKg: 200, quotaKg: 0, balance: 576.7 };
 
   let assignSpy: ReturnType<typeof vi.fn>;

@@ -110,7 +110,7 @@ class QuotaDeliveredKgIntegrationTest {
         annulment.annul(AGENCY, AnnulmentModule.DRY, buy(null, null).id(), "Motivo de prueba de anulación");
 
         QuotaCandidateResponse candidate = quotas.available(AGENCY).stream()
-                .filter(c -> c.announcement().announcementNumber().endsWith("-" + number)).findFirst().orElseThrow();
+                .filter(c -> c.announcement().announcementNumber().equals("BU" + number)).findFirst().orElseThrow();
         assertThat(candidate.deliveredKg()).isEqualByComparingTo(KG);
         assertThat(candidate.quotaKg()).isZero();
 

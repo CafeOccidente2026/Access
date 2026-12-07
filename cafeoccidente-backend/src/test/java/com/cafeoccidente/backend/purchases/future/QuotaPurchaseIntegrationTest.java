@@ -120,7 +120,7 @@ class QuotaPurchaseIntegrationTest {
         List<QuotaBalanceResponse> rows = quotas.withBalance(AGENCY, rp, "RN");
 
         assertThat(rows).singleElement().satisfies(row -> {
-            assertThat(row.announcement().announcementNumber()).endsWith("-" + quotaAnnouncement);
+            assertThat(row.announcement().announcementNumber()).isEqualTo("BU" + quotaAnnouncement);
             assertThat(row.assignedQuota()).isEqualByComparingTo("2500");
             assertThat(row.deliveredKg()).isZero();
             assertThat(row.balance()).isEqualByComparingTo("2500");
@@ -136,7 +136,7 @@ class QuotaPurchaseIntegrationTest {
         DryCoffeePurchaseResponse p = buy(quotaAnnouncement, KG);
 
         Map<String, Object> row = jdbc.queryForMap("SELECT numero_anuncio, pr_alm_sana FROM compras_cafe_seco WHERE id = ?", p.id());
-        assertThat((String) row.get("numero_anuncio")).endsWith("-" + quotaAnnouncement);
+        assertThat((String) row.get("numero_anuncio")).isEqualTo("BU" + quotaAnnouncement);
         assertThat((BigDecimal) row.get("pr_alm_sana")).isEqualByComparingTo(chosenPrice);
         assertThat(balance()).isEqualByComparingTo("1500");
     }
@@ -210,7 +210,7 @@ class QuotaPurchaseIntegrationTest {
         DryCoffeePurchaseResponse normal = buy(null, null);
 
         assertThat((String) jdbc.queryForObject("SELECT numero_anuncio FROM compras_cafe_seco WHERE id = ?", String.class,
-                normal.id())).endsWith("-" + quotaAnnouncement);
+                normal.id())).isEqualTo("BU" + quotaAnnouncement);
         assertThat(balance()).isEqualByComparingTo("500");
         // Prueba del 19-nov: Kilos Entregados cuenta todas las compras; Kilos con Cupo, solo las de cupo.
         assertThat(quotas.get(AGENCY, quotaAnnouncement).deliveredKg()).isEqualByComparingTo("3000");
@@ -221,7 +221,7 @@ class QuotaPurchaseIntegrationTest {
     @Test
     void assigningTheQuotaLeavesTheBalanceEqualToTheQuota() {
         buy(null, null);
-        assertThat(quotas.available(AGENCY)).filteredOn(c -> c.announcement().announcementNumber().endsWith("-" + latestAnnouncement))
+        assertThat(quotas.available(AGENCY)).filteredOn(c -> c.announcement().announcementNumber().equals("BU" + latestAnnouncement))
                 .singleElement().satisfies(c -> {
                     assertThat(c.deliveredKg()).isEqualByComparingTo(KG);
                     assertThat(c.quotaKg()).isZero();

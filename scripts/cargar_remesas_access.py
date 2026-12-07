@@ -164,9 +164,9 @@ def load_sql(agency, plan):
         invoices = ",".join(map(str, r["facturas"]))
         statements.append(
             "CREATE TEMP TABLE nueva ON COMMIT DROP AS WITH ins AS (INSERT INTO remesas (agencia_id, fondo_id,"
-            " numero_remesa, estado, creado_por_usuario_id, creado_en, observacion) SELECT"
+            " numero_remesa, estado, creado_por_usuario_id, creado_en, observacion, de_access) SELECT"
             f" {agency}, f.id, '{number}', 'VIGENTE', u.id, '{r['fecha']}'::timestamp AT TIME ZONE 'America/Bogota',"
-            f" {repr(remittance_note(r)) if remittance_note(r) else 'NULL'}"
+            f" {repr(remittance_note(r)) if remittance_note(r) else 'NULL'}, true"
             f" FROM fondos f, usuarios u WHERE f.codigo = '{r['fondo']}' AND u.usuario = '{CREATOR}' RETURNING id)"
             " SELECT id FROM ins")
         for table in ("compras_cafe_seco", "compras_pasilla"):
@@ -174,6 +174,9 @@ def load_sql(agency, plan):
                 f"UPDATE {table} p SET remesa_id = nueva.id FROM nueva WHERE p.agencia_id = {agency}"
                 f" AND p.numero_factura IN ({invoices}) AND p.remesa_id IS NULL")
         statements.append("DROP TABLE nueva")
+    # 7-dic: el prefijo del punto sale de sus remesas de Access, con la misma regla de V40; nunca se cambia uno puesto.
+    statements.append(f"UPDATE agencias SET prefijo_punto = prefijo_punto_de_access(id) WHERE id = {agency}"
+                      " AND prefijo_punto IS NULL")
     statements.append("COMMIT")
     return "; ".join(statements) + ";"
 

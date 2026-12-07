@@ -16,5 +16,7 @@ public record RemittanceResponse(
         int purchases,
         BigDecimal netKg,
         /** La genero una remision (V31): se deshace con Anular Remision, no con Desmarca Remesa. */
-        boolean fromRemission) {
+        boolean fromRemission,
+        /** La cargo la migracion desde Access (V39): no se desmarca. */
+        boolean fromAccess) {
 }

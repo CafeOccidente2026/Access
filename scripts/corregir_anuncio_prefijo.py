@@ -1,15 +1,16 @@
 """
 Pone el prefijo del punto al numero de anuncio de las compras cargadas de Access (decision del 18-nov).
 
-Las compras y compras a futuro que cargo migrar_punto.py antes de este cambio guardan el anuncio como "3490"; la web
-lo guarda como "SDTA-3490" (prefijo del Registro de Control activo de la agencia). Con el numero sin prefijo, Kilos
-Entregados de los cupos no las suma y en pantalla no se ven como "TA-3490" (R4).
+Formato del 7-dic: la web guarda el anuncio como "TA3490" (agencias.prefijo_punto + numero, V40). Las compras que
+cargo migrar_punto.py cuando la agencia aun no tenia prefijo_punto quedan con "3490", y las de antes, con "SDTA-3490";
+las dos pasan a "TA3490". Con otro formato, Kilos Entregados de los cupos no las suma.
+Sin prefijo_punto no se adivina: se dejan y se avisa (el Administrador lo pone en Usuarios > Agencias).
 
 Uso:
   python scripts/corregir_anuncio_prefijo.py --base cafeoccidente_test            modo prueba: deshace al final
   python scripts/corregir_anuncio_prefijo.py --base cafeoccidente --aplicar       respaldo pg_dump y guarda
 
-Es un script de datos de un ambiente: nunca va en Flyway. Idempotente: solo toca los numeros que son solo digitos.
+Es un script de datos de un ambiente: nunca va en Flyway. Idempotente: solo toca los que no tienen ya el formato.
 """
 
 import argparse
@@ -18,28 +19,30 @@ import argparse
 import bd
 from migrar_punto import BACKEND_DIR, backup, dotenv_values
 
-# Tablas que guardan el numero de anuncio de display ("PREFIJO-numero").
+# Tablas que guardan el numero de anuncio de display ("TA3490").
 TABLES = ("compras_cafe_seco", "compras_cafe_verde", "compras_pasilla", "compras_anunciadas")
 
 
 def fix_announcement_prefixes(cur):
-    """Antepone el prefijo de la agencia a los numeros de anuncio que son solo digitos. Devuelve {tabla: filas}."""
+    """Deja el anuncio como prefijo del punto + numero (TA3490). Devuelve {tabla: filas cambiadas}."""
     changed = {}
     for table in TABLES:
         cur.execute(
-            f"UPDATE {table} t SET numero_anuncio = r.prefijo || '-' || t.numero_anuncio"
-            " FROM registros_control r"
-            " WHERE r.agencia_id = t.agencia_id AND r.activo AND t.numero_anuncio ~ '^[0-9]+$'"
+            f"UPDATE {table} t SET numero_anuncio = a.prefijo_punto || substring(t.numero_anuncio FROM '([0-9]+)$')"
+            " FROM agencias a WHERE a.id = t.agencia_id AND a.prefijo_punto IS NOT NULL"
+            " AND t.numero_anuncio ~ '^[^0-9]*[0-9]+$'"
+            " AND t.numero_anuncio <> a.prefijo_punto || substring(t.numero_anuncio FROM '([0-9]+)$')"
         )
         changed[table] = cur.rowcount
     return changed
 
 
 def without_prefix(cur):
-    """Filas que siguen sin prefijo (agencias sin Registro de Control activo): {tabla: filas}."""
+    """Filas de agencias sin prefijo del punto: {tabla: filas}."""
     left = {}
     for table in TABLES:
-        cur.execute(f"SELECT count(*) FROM {table} WHERE numero_anuncio ~ '^[0-9]+$'")
+        cur.execute(f"SELECT count(*) FROM {table} t JOIN agencias a ON a.id = t.agencia_id"
+                    " WHERE a.prefijo_punto IS NULL")
         left[table] = cur.fetchone()[0]
     return left
 
@@ -62,7 +65,8 @@ def main():
                 print(f"  {table}: {rows} con prefijo")
             for table, rows in without_prefix(cur).items():
                 if rows:
-                    print(f"  {table}: {rows} siguen sin prefijo (agencia sin Registro de Control activo)")
+                    print(f"  {table}: {rows} sin prefijo: la agencia no tiene prefijo del punto (el Administrador"
+                          " lo pone en Usuarios > Agencias)")
         if args.aplicar:
             conn.commit()
             print("Cambios guardados.")

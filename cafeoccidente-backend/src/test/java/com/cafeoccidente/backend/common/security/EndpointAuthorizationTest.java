@@ -167,6 +167,8 @@ class EndpointAuthorizationTest {
         add(ADMIN, get, "/api/agencies");
         // HU-09 (RF-07): crear agencias, solo el Administrador.
         add(ADMIN, post, "/api/agencies");
+        // 7-dic: prefijo del punto de la remision y del anuncio, solo el Administrador.
+        add(ADMIN, put, "/api/agencies/{id}/point-prefix", "/api/agencies/1/point-prefix");
 
         // Compras: RF-13 a RF-20 (seco, verde, pasilla).
         for (String module : List.of("dry-coffee", "green-coffee", "husk")) {
