@@ -50,7 +50,8 @@ def psql(sql, db=DB):
 
 def restore(dump, db=DB):
     psql(f"DROP DATABASE IF EXISTS {db}", "postgres")
-    psql(f"CREATE DATABASE {db}", "postgres")
+    # Como en produccion (roles-bd-administrada.sql): la base es del migrador, que asi puede crear en public.
+    psql(f"CREATE DATABASE {db} OWNER cafeoccidente_migrador", "postgres")
     with open(dump, "rb") as f:
         subprocess.run(["docker", "exec", "-i", CONTAINER, "pg_restore", "-U", ENV["DB_USER"], "-d", db, "--no-owner"],
                        stdin=f, capture_output=True)
@@ -109,6 +110,7 @@ def main():
     work = Path(args.trabajo).resolve()
     if ROOT in work.parents or work == ROOT:
         raise SystemExit("La carpeta de trabajo debe estar FUERA del repositorio.")
+    created_work = not work.exists()
     work.mkdir(parents=True, exist_ok=True)
 
     if args.antes and args.actual:
@@ -221,6 +223,14 @@ def main():
         print("FALLA:\n  " + "\n  ".join(problems))
         return 1
     print("OK: sin compras, Flyway V%s, se conservo todo lo pedido y no quedo el esquema conservar." % version)
+    for t in KEPT:
+        print(f"  {t}: {psql(f'SELECT count(*) FROM {t}')}")
+    print(f"  historial (usuarios, permisos, agencias, parametros contables): {after['historial']}")
+    # Si pasa, no queda nada: la base temporal, lo copiado al contenedor y la carpeta de trabajo (si la creo esta prueba).
+    psql(f"DROP DATABASE {DB}", "postgres")
+    subprocess.run(["docker", "exec", CONTAINER, "rm", "-rf", "/tmp/limpieza"], check=True)
+    if created_work:
+        shutil.rmtree(work)
     return 0
 
 
