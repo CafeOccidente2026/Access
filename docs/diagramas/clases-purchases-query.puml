@@ -1,0 +1,46 @@
+@startuml clases-purchases-query
+title Clases — purchases-query
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class PurchaseQueryController {
+  }
+}
+package "dto" {
+  class PurchaseQueryDetail <<record>> {
+    module : AnnulmentModule
+    purchase : Object
+    status : String
+    corrected : boolean
+    payment : PurchasePaymentRequest
+    remissions : List<String>
+  }
+}
+package "repository" {
+  class PurchaseQueryRepository {
+    jdbc : NamedParameterJdbcTemplate
+  }
+}
+package "service" {
+  interface PurchaseQueryService {
+    + findByInvoice(invoiceNumber) : List<AnnulmentCandidate>
+    + navigate(from, direction) : List<AnnulmentCandidate>
+    + detail(module, id) : PurchaseQueryDetail
+  }
+}
+package "service/impl" {
+  class PurchaseQueryServiceImpl {
+    annulment : PurchaseAnnulmentService
+    dry : DryCoffeePurchaseService
+    green : GreenCoffeePurchaseService
+    husk : HuskPurchaseService
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+PurchaseQueryController --> PurchaseQueryService
+PurchaseQueryService <|.. PurchaseQueryServiceImpl
+PurchaseQueryServiceImpl --> PurchaseQueryRepository
+@enduml

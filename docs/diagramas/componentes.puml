@@ -1,0 +1,73 @@
+@startuml componentes
+title ApliCompras — Diagrama de componentes
+skinparam shadowing false
+skinparam ArrowColor #5B3A1E
+skinparam ActorBorderColor #5B3A1E
+skinparam ActorBackgroundColor #F4EEE7
+skinparam componentBackgroundColor #F4EEE7
+skinparam componentBorderColor #5B3A1E
+skinparam artifactBackgroundColor #FFFFFF
+skinparam artifactBorderColor #5B3A1E
+skinparam cloudBackgroundColor #FFFFFF
+skinparam cloudBorderColor #5B3A1E
+skinparam databaseBackgroundColor #FFFFFF
+skinparam databaseBorderColor #5B3A1E
+skinparam storageBackgroundColor #FFFFFF
+skinparam storageBorderColor #5B3A1E
+skinparam packageBorderColor #5B3A1E
+skinparam TitleFontColor #5B3A1E
+skinparam TitleFontSize 18
+skinparam defaultFontName Arial
+skinparam componentBackgroundColor #F4EEE7
+skinparam componentBorderColor #5B3A1E
+skinparam packageBorderColor #5B3A1E
+actor "Navegador\n(fiel, admin, operaciones)" as N
+package "Frontend — Angular 22 (SPA)" {
+  [core\n(servicios, modelos, auth)] as FC
+  [shared/ui\n(componentes reutilizables)] as FS
+  [features\n(una carpeta por pantalla)] as FF
+  [assets/data\n(textos en JSON)] as FJ
+}
+package "Servidor web — Caddy" {
+  [HTTPS (Let's Encrypt)\ncabeceras de seguridad] as CAD
+}
+package "Backend — Spring Boot 4 (Java 21)" {
+  [common\n(seguridad JWT, errores, config)] as BC
+  [users\n(usuarios, roles, agencias permitidas)] as BU
+  [controlrecord\n(Registro de Control)] as BR
+  [purchases\n(café seco, verde, pasilla,\nfuturo, simulación, shared)] as BP
+  [inventory\n(remisiones, remesas, conductores)] as BI
+  [supplies\n(caja, cheques, empaques, caja menor)] as BS
+  [history\n(historial de cambios)] as BH
+  [accounting\n(contabilizado: ArchPlano y ArchPlanoDS)] as BA
+  [Flyway\n(migraciones V1…V41)] as FW
+}
+database "PostgreSQL 18\n(administrado)" as DB
+[Contenedor de respaldo\n(pg_dump + rclone)] as BK
+cloud "Spaces\n(respaldos)" as SP
+N --> CAD : HTTPS
+CAD --> FF : archivos estáticos
+FF --> FC
+FF --> FS
+FF --> FJ
+CAD --> BC : /api (proxy)
+BC --> BU
+BC --> BP
+BC --> BR
+BC --> BI
+BC --> BS
+BP --> BH
+BU --> BH
+BU --> DB : JDBC (SSL)
+BP --> DB
+BR --> DB
+BI --> DB
+BS --> DB
+BH --> DB
+BC --> BA
+BA --> DB
+BA --> BH
+FW --> DB : al arrancar
+BK --> DB : pg_dump diario 23:00
+BK --> SP : sube el .dump
+@enduml

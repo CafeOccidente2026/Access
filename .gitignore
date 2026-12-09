@@ -56,6 +56,17 @@ docs/
 !/docs/
 /docs/*
 !/docs/despliegue-digitalocean.md
+# 4-dic: documentacion del proyecto (sin datos reales). Lo demas de docs/ sigue local.
+!/docs/diagramas.md
+!/docs/epicas.md
+!/docs/guia-de-uso.md
+!/docs/historias-de-usuario.md
+!/docs/manual-de-operacion.md
+!/docs/requerimientos-funcionales.md
+!/docs/requerimientos-no-funcionales.md
+!/docs/sprints-y-cronograma.md
+!/docs/diagramas/
+!/docs/img/
 .env 
 .idea/ 
 requerimientos_del_sistema

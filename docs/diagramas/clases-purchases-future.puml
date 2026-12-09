@@ -1,0 +1,313 @@
+@startuml clases-purchases-future
+title Clases — purchases-future
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class AnnouncementController {
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+  class AnnouncementQuotaController {
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+  class FuturePurchaseController {
+  }
+}
+package "dto" {
+  class AnnouncementQuotaRequest <<record>> {
+    assignedQuota : BigDecimal
+  }
+  class AnnouncementQuotaResponse <<record>> {
+    id : Long
+    agencyId : Long
+    announcementNumber : Integer
+    announcementDate : LocalDate
+    specialType : String
+    assignedQuota : BigDecimal
+    deliveredKg : BigDecimal
+    quotaKg : BigDecimal
+    balance : BigDecimal
+    displayNumber : String
+  }
+  class AnnouncementRequest <<record>> {
+    fundId : Long
+    basePriceLoad : BigDecimal
+  }
+  class AnnouncementResponse <<record>> {
+    id : Long
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceLoad : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    healthyUnitPrice : BigDecimal
+    bonus : BigDecimal
+    costs : BigDecimal
+    agencyId : Long
+    fundId : Long
+    specialType : String
+    qualityIncrement : BigDecimal
+  }
+  class AnnouncementTypeRequest <<record>> {
+    fundId : Long
+    specialType : String
+    basePriceLoad : BigDecimal
+    specialSurcharge : BigDecimal
+    defectiveUnitPrice : BigDecimal
+  }
+  class AnnouncementTypeResponse <<record>> {
+    specialType : String
+    basePriceLoad : BigDecimal
+    specialSurcharge : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    announcementDate : LocalDate
+  }
+  class AnnouncementTypesRequest <<record>> {
+    types : List<AnnouncementTypeRequest>
+  }
+  class FuturePlaceResponse <<record>> {
+    finca : String
+    municipality : String
+    vereda : String
+  }
+  class FuturePurchaseRequest <<record>> {
+    idNumber : String
+    specialType : String
+    announcementNumber : Integer
+    announcedKg : BigDecimal
+    deliveryDate : LocalDate
+    finca : String
+    municipality : String
+    vereda : String
+  }
+  class FuturePurchaseResponse <<record>> {
+    id : Long
+    agencyId : Long
+    agencyName : String
+    announcementNumber : String
+    announcementDate : LocalDate
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    specialType : String
+    announcedKg : BigDecimal
+    remainingKg : BigDecimal
+    deliveryDate : LocalDate
+    finca : String
+    municipality : String
+    vereda : String
+    healthyUnitPrice : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    bonus : BigDecimal
+    costs : BigDecimal
+    qualityIncrement : BigDecimal
+    basePriceLoad : BigDecimal
+  }
+  class FuturePurchaseRestoreRow <<record>> {
+    id : Long
+    announcementNumber : String
+    announcementDate : LocalDate
+    specialType : String
+    announcedKg : BigDecimal
+    deliveredKg : BigDecimal
+    currentBalance : BigDecimal
+    recalculatedBalance : BigDecimal
+  }
+  class HuskAnnouncementRequest <<record>> {
+    basePriceLoad : BigDecimal
+    pointPrice : BigDecimal
+  }
+  class NextInvoiceNumberResponse <<record>> {
+    invoiceNumber : Integer
+    prefix : String
+    warning : String
+  }
+  class PendingAnnouncementRow <<record>> {
+    announcementNumber : String
+    announcementDate : LocalDate
+    specialType : String
+    healthyUnitPrice : BigDecimal
+    announcedKg : BigDecimal
+    remainingKg : BigDecimal
+    growers : long
+  }
+  class QuotaBalanceResponse <<record>> {
+    announcement : AnnouncementResponse
+    assignedQuota : BigDecimal
+    deliveredKg : BigDecimal
+    quotaKg : BigDecimal
+    balance : BigDecimal
+  }
+  class QuotaCandidateResponse <<record>> {
+    announcement : AnnouncementResponse
+    deliveredKg : BigDecimal
+    quotaKg : BigDecimal
+  }
+}
+package "entity" {
+  class AgencyAnnouncementNumber {
+    id : Long
+    agency : Agency
+    announcementNumber : Integer
+    assignedAt : LocalDate
+  }
+  class Announcement {
+    id : Long
+    announcementDate : LocalDate
+    basePriceLoad : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    specialSurcharge : BigDecimal
+    pointPrice : BigDecimal
+    qualityIncrement : BigDecimal
+    fund : Fund
+    specialType : String
+    active : boolean
+  }
+  class AnnouncementQuota {
+    id : Long
+    assignedQuota : BigDecimal
+  }
+  class FuturePurchase {
+    id : Long
+    createdAt : Instant
+    agency : Agency
+    announcementNumber : String
+    announcementDate : LocalDate
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    specialType : String
+    announcedKg : BigDecimal
+    remainingKg : BigDecimal
+    deliveryDate : LocalDate
+    finca : String
+    municipality : String
+    vereda : String
+    healthyUnitPrice : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    bonus : BigDecimal
+    costs : BigDecimal
+    qualityIncrement : BigDecimal
+    basePriceLoad : BigDecimal
+    createdByUserId : Long
+    fromAccess : boolean
+  }
+}
+package "repository" {
+  interface AgencyAnnouncementNumberRepository {
+    + findByAgencyIdOrderByAssignedAtDescIdDesc(agencyId) : List<AgencyAnnouncementNumber>
+    + findByAgencyIdAndAnnouncementNumber(agencyId, announcementNumber) : Optional<AgencyAnnouncementNumber>
+  }
+  interface AnnouncementQuotaRepository {
+    + findByAgencyAnnouncementNumberId(agencyAnnouncementNumberId) : Optional<AnnouncementQuota>
+    + findByAgencyAnnouncementNumberAgencyId(agencyId) : List<AnnouncementQuota>
+  }
+  interface AnnouncementRepository {
+    + findFirstByFundIdAndSpecialTypeOrderByIdDesc(fundId, specialType) : Optional<Announcement>
+  }
+  interface FuturePurchaseRepository {
+    + findByAgencyIdAndIdNumberAndRemainingKgGreaterThanOrderByIdAsc(agencyId, idNumber, remainingKg) : List<FuturePurchase>
+    + findFirstByAgencyIdAndIdNumberOrderByIdDesc(agencyId, idNumber) : Optional<FuturePurchase>
+    + findByAgencyIdAndIdNumberOrderByIdAsc(agencyId, idNumber) : List<FuturePurchase>
+  }
+}
+package "service" {
+  interface AnnouncementQuotaService {
+    + list(agencyId) : List<AnnouncementQuotaResponse>
+    + available(agencyId) : List<QuotaCandidateResponse>
+    + withBalance(agencyId, fundId, specialType) : List<QuotaBalanceResponse>
+    + reserve(agencyId, displayNumber, netKg, deliveryKg) : void
+    + get(agencyId, announcementNumber) : AnnouncementQuotaResponse
+    + assign(agencyId, announcementNumber, request) : AnnouncementQuotaResponse
+  }
+  interface AnnouncementService {
+    + findStarted(agencyId, fundId, specialType, startedNumber) : AnnouncementResponse
+    + findLatest(agencyId, fundId, specialType) : AnnouncementResponse
+    + findForPurchase(agencyId, fundId, specialType, announcementNumber) : AnnouncementResponse
+    + publishAll(request) : List<AnnouncementResponse>
+    + types(fundId) : List<AnnouncementTypeResponse>
+    + publishType(request) : List<AnnouncementResponse>
+    + publishTypes(request) : List<AnnouncementResponse>
+    + createHusk(request) : AnnouncementResponse
+    + history() : List<AnnouncementResponse>
+  }
+  class DeliveryRule {
+  }
+  interface FuturePurchaseRestoreService {
+    + preview(idNumber) : List<FuturePurchaseRestoreRow>
+    + restore(idNumber) : List<FuturePurchaseRestoreRow>
+  }
+  interface FuturePurchaseService {
+    + todayAnnouncements(specialType) : List<AnnouncementResponse>
+    + create(request) : FuturePurchaseResponse
+    + findById(id) : FuturePurchaseResponse
+    + lastPlace(idNumber) : FuturePlaceResponse
+    + pending(from, to, withBalance) : List<PendingAnnouncementRow>
+    + openFor(idNumber) : List<FuturePurchaseResponse>
+    + forBilling(id, idNumber, lock) : FuturePurchase
+    + billingAnnouncement(purchase, fundId) : AnnouncementResponse
+    + deliver(purchase, deliveryKg, netKg) : void
+  }
+}
+package "service/impl" {
+  class AnnouncementQuotaServiceImpl {
+    SPECIALS_WITHOUT_QUOTA : static final Set<String>
+    dryCoffeePurchaseRepository : DryCoffeePurchaseRepository
+  }
+  class AnnouncementServiceImpl {
+    HUSK_FUND_CODE : static final String
+    HUSK_SPECIAL_TYPE : static final String
+    fundRepository : FundRepository
+    productCodeRepository : ProductCodeRepository
+    controlRecordRepository : ControlRecordRepository
+    controlRecordService : ControlRecordService
+    currentAgencyProvider : CurrentAgencyProvider
+    history : ChangeHistoryService
+    clock : Clock
+  }
+  class FuturePurchaseRestoreServiceImpl {
+    dryCoffeePurchaseRepository : DryCoffeePurchaseRepository
+    currentAgencyProvider : CurrentAgencyProvider
+    history : ChangeHistoryService
+  }
+  class FuturePurchaseServiceImpl {
+    FUND_CODE : static final String
+    agencyRepository : AgencyRepository
+    fundRepository : FundRepository
+    growerService : GrowerService
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+    clock : Clock
+  }
+}
+AnnouncementController --> AnnouncementService
+AnnouncementQuotaController --> AnnouncementQuotaService
+FuturePurchaseController --> FuturePurchaseRestoreService
+FuturePurchaseController --> FuturePurchaseService
+AnnouncementTypesRequest --> AnnouncementTypeRequest
+QuotaBalanceResponse --> AnnouncementResponse
+QuotaCandidateResponse --> AnnouncementResponse
+AgencyAnnouncementNumber --> Announcement
+AnnouncementQuota --> AgencyAnnouncementNumber
+AgencyAnnouncementNumberRepository ..> AgencyAnnouncementNumber
+AnnouncementQuotaRepository ..> AnnouncementQuota
+AnnouncementRepository ..> Announcement
+FuturePurchaseRepository ..> FuturePurchase
+AnnouncementQuotaService <|.. AnnouncementQuotaServiceImpl
+AnnouncementQuotaServiceImpl --> AgencyAnnouncementNumberRepository
+AnnouncementQuotaServiceImpl --> AnnouncementQuotaRepository
+AnnouncementQuotaServiceImpl --> AnnouncementService
+AnnouncementService <|.. AnnouncementServiceImpl
+AnnouncementServiceImpl --> AgencyAnnouncementNumberRepository
+AnnouncementServiceImpl --> AnnouncementRepository
+FuturePurchaseRestoreService <|.. FuturePurchaseRestoreServiceImpl
+FuturePurchaseRestoreServiceImpl --> FuturePurchaseRepository
+FuturePurchaseService <|.. FuturePurchaseServiceImpl
+FuturePurchaseServiceImpl --> AnnouncementService
+FuturePurchaseServiceImpl --> FuturePurchaseRepository
+@enduml

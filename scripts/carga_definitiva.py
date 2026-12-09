@@ -25,8 +25,9 @@ La carpeta de trabajo guarda CSV, logs, respaldos e informe: tienen datos reales
 SIN --definitiva y las correcciones PENDIENTES no detienen la carga: se aplican como en el ensayo local y se listan
 como PROVISIONALES en la pantalla y en el informe. Lo demas no cambia: si algo no carga tal cual, se detiene.
 Antes de empezar pide escribir la palabra ENSAYO (no basta con SI).
-Resolucion DIAN (2-dic): tras cargar cada punto se comprueba que este vigente --vigente-al (por defecto, manana) y que
-le quede numeracion; si no, la carga definitiva se detiene y lo dice (nada se inventa). En el ensayo solo avisa.
+Resolucion DIAN (2-dic; 9-dic): tras cargar cada punto se comprueba que este vigente --vigente-al (por defecto, manana)
+y que le quede numeracion. Si no, AVISA en pantalla y en el informe (punto, resolucion y vencimiento) y sigue, tambien
+en la definitiva: la web no deja facturar en ese punto hasta que el area registre la resolucion vigente.
 --medir-primero: tras el primer punto muestra su tiempo y el estimado de todos, y pide SI para seguir.
 Retomar tras una parada: --puntos con los que faltan (un punto que ya tiene compras no se carga dos veces).
 """
@@ -104,6 +105,28 @@ def resolution_problems(issued, months, last_number, next_invoice, day):
     return problems
 
 
+def resolution_warnings(log_text):
+    """De la salida de comprobar_resolucion.py: "Punto: resolucion N: problema" por cada problema; [] si esta vigente."""
+    warnings, head = [], None
+    for line in log_text.splitlines():
+        if line.startswith("  AVISO: la resolucion DIAN "):
+            number, agency = line[len("  AVISO: la resolucion DIAN "):].split(" de ", 1)
+            head = f"{agency.rsplit(' no sirve el ', 1)[0]}: resolucion {number}"
+        elif head and line.startswith("    - "):
+            warnings.append(f"{head}: {line[len('    - '):]}")
+    return warnings
+
+
+def resolution_report(warnings, day):
+    """Seccion del informe con las resoluciones que no sirven el dia de abrir; vacia si todas sirven."""
+    if not warnings:
+        return []
+    return ([f"## Resoluciones DIAN que no sirven el {day} (no detienen la carga)", ""]
+            + [f"- {w}" for w in warnings]
+            + ["", "La web bloquea la facturacion de esos puntos hasta que el area registre la resolucion vigente en su"
+               " Registro de Control.", ""])
+
+
 def estimate_minutes(first_seconds, first_size, sizes):
     """Minutos estimados para todos los puntos tras medir el primero: por tamano del .accdb y por cantidad."""
     return (round(first_seconds * sum(sizes) / first_size / 60, 1), round(first_seconds * len(sizes) / 60, 1))
@@ -127,8 +150,7 @@ def steps(accdb, folder, logs, corrections, base, api, ensayo=False, valid_on=No
         ("comparar con la base", py + [str(SCRIPTS / "comparar_punto.py"), "--accdb", str(accdb), "--carpeta",
                                        str(folder), "--base", base, "--api", api]),
         ("resolucion DIAN", py + [str(SCRIPTS / "comprobar_resolucion.py"), "--base", base, "--carpeta", str(folder),
-                                  "--vigente-al", str(valid_on or date.today() + timedelta(days=1))]
-                                 + (["--solo-avisar"] if ensayo else [])),
+                                  "--vigente-al", str(valid_on or date.today() + timedelta(days=1))]),
     ]
 
 
@@ -256,6 +278,7 @@ def main():
     print(f"  {before} ({bd.verify_dump(before)} tablas con datos)")
 
     report = report_header(stamp, args.base, len(accdbs), args.ensayo, pending)
+    expired = []
     informe = work / f"informe_{kind}_{stamp}.md"
     for number, accdb in enumerate(accdbs, 1):
         point = point_name(accdb)
@@ -278,6 +301,8 @@ def main():
                 return 1
             if step == "comparar con la base":
                 comparison = log.read_text(encoding="utf-8").rstrip()
+            if step == "resolucion DIAN":
+                expired += resolution_warnings(log.read_text(encoding="utf-8"))
         point_seconds = time.monotonic() - point_started
         report += [f"## {number}. {point}  ({point_seconds / 60:.1f} min)", "", "```", comparison, "```", ""]
         if args.medir_primero and number == 1 and len(accdbs) > 1:
@@ -294,7 +319,13 @@ def main():
     after = bd.dump(args.base, kind, "despues")
     print(f"  {after} ({bd.verify_dump(after)} tablas con datos)")
     total = time.monotonic() - started
+    day = args.vigente_al or date.today() + timedelta(days=1)
+    report += resolution_report(expired, day)
     report += [f"Respaldo final: {after}", "", f"**Tiempo total: {total / 60:.1f} min ({len(accdbs)} puntos).**"]
+    if expired:
+        print(f"\nAVISO: {len(expired)} resoluciones DIAN no sirven el {day} (la carga siguio; ver el informe):")
+        for warning in expired:
+            print(f"  {warning}")
     informe.write_text("\n".join(report) + "\n", encoding="utf-8")
     if args.ensayo:
         print(ENSAYO_BANNER)

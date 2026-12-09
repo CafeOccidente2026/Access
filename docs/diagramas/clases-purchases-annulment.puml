@@ -1,0 +1,65 @@
+@startuml clases-purchases-annulment
+title Clases — purchases-annulment
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class PurchaseAnnulmentController {
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+package "dto" {
+  class AnnulmentCandidate <<record>> {
+    module : AnnulmentModule
+    id : Long
+    agencyId : Long
+    agencyName : String
+    prefix : String
+    invoiceNumber : Integer
+    purchaseDate : LocalDate
+    fundCode : String
+    idNumber : String
+    firstName : String
+    lastName : String
+    specialType : String
+    netKg : BigDecimal
+    netToPay : BigDecimal
+    paymentMethod : String
+    status : String
+    annulmentLocked : boolean
+    annulledAt : Instant
+  }
+}
+package "repository" {
+  enum AnnulmentDirection {
+  }
+  enum AnnulmentModule {
+  }
+  class PurchaseAnnulmentRepository {
+    jdbc : NamedParameterJdbcTemplate
+    OF_AGENCY : static final String
+    COLUMNS : static final String
+    JOINS_BY_INVOICE : static final String
+  }
+}
+package "service" {
+  interface PurchaseAnnulmentService {
+    + findByInvoice(agencyId, invoiceNumber) : List<AnnulmentCandidate>
+    + navigate(agencyId, from, direction) : List<AnnulmentCandidate>
+    + annul(agencyId, module, id, reason) : AnnulmentCandidate
+    + lockChangeable(agencyId, module, id, lockedMessage) : AnnulmentCandidate
+  }
+}
+package "service/impl" {
+  class PurchaseAnnulmentServiceImpl {
+    securityUtils : SecurityUtils
+    annulmentLog : AnnulmentLogService
+  }
+}
+PurchaseAnnulmentController --> PurchaseAnnulmentService
+AnnulmentCandidate --> AnnulmentModule
+PurchaseAnnulmentService <|.. PurchaseAnnulmentServiceImpl
+PurchaseAnnulmentServiceImpl --> PurchaseAnnulmentRepository
+@enduml

@@ -1,0 +1,655 @@
+@startuml entidad-relacion
+title Entidad-relación (Flyway V41)
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+entity agencias {
+  *id : bigint
+  nombre : character varying
+  activa : boolean
+  nombre_access : character varying (null)
+  prefijo_punto : character varying (null)
+}
+entity anulaciones {
+  *id : bigint
+  origen : character varying
+  tipo_documento : character varying
+  numero_documento : character varying
+  #agencia_id : bigint
+  documento_id : bigint (null)
+  anulado_en : timestamp with time zone (null)
+  #usuario_id : bigint (null)
+  motivo : character varying (null)
+  valores : jsonb
+  nota : character varying (null)
+  registrado_en : timestamp with time zone
+}
+entity anuncios {
+  *id : bigint
+  fecha_anuncio : date
+  pr_base_cps : numeric
+  #fondo_id : bigint
+  activo : boolean
+  pr_alm_defec : numeric
+  especial : character varying
+  sobrepr_carga_esp : numeric (null)
+  pr_punto : numeric (null)
+  pr_inc_calidad : numeric (null)
+}
+entity anuncios_agencias {
+  *id : bigint
+  #agencia_id : bigint
+  #anuncio_id : bigint
+  numero_anuncio : integer
+  fecha_asignacion : date
+}
+entity cargas_cupos_ness {
+  *id : bigint
+  #usuario_id : bigint
+  fecha : timestamp with time zone
+  archivo : character varying
+  filas : integer
+  agregados : integer
+  cambiados : integer
+  iguales : integer
+  retirados : integer
+}
+entity cheques_relacionados {
+  *origen : character varying
+  *origen_id : bigint
+}
+entity codigos_contables_agencia {
+  *agencia_id : bigint
+  nombre_plano : character varying (null)
+  ccosto : integer (null)
+  sccosto : integer (null)
+  cod_vend : integer (null)
+  cod_ciudad : integer (null)
+  cod_bodega : integer (null)
+  tipo_comp : character varying (null)
+  cod_comp : integer (null)
+  cod_comp_ds : integer (null)
+  cuenta_sec6 : character varying (null)
+  descripcion_sec6 : character varying (null)
+}
+entity compras_anunciadas {
+  *id : bigint
+  creado_en : timestamp with time zone
+  #agencia_id : bigint
+  numero_anuncio : character varying
+  fecha_anuncio : date
+  cedula : character varying
+  nombres : character varying
+  apellidos : character varying (null)
+  tipo : character varying
+  direccion : character varying
+  especial : character varying
+  kilos : numeric
+  saldo : numeric
+  fecha_entrega : date
+  finca : character varying (null)
+  municipio : character varying (null)
+  vereda : character varying (null)
+  pr_alm_sana : numeric
+  pr_alm_defec : numeric
+  bonificacion : numeric
+  costos : numeric
+  pr_inc_calidad : numeric
+  pr_base_cps : numeric
+  creado_por_usuario_id : bigint
+  de_access : boolean
+}
+entity compras_cafe_seco {
+  *id : bigint
+  fecha_compra : date
+  #agencia_id : bigint
+  #fondo_id : bigint
+  especial : character varying
+  #producto_id : bigint (null)
+  numero_anuncio : character varying
+  fecha_anuncio : date
+  pr_base_cps : numeric
+  cedula : character varying
+  nombres : character varying
+  apellidos : character varying
+  tipo_vendedor : character varying
+  direccion : character varying
+  celular : character varying
+  sacos : integer
+  kilos_brutos : numeric
+  destare : numeric
+  kilos_netos : numeric
+  peso_tot_alm : numeric
+  porc_merma : numeric
+  peso_tot_pasilla : numeric
+  porc_kg_pasilla : numeric
+  peso_alm_sana : numeric
+  factor : numeric
+  pr_alm_sana : numeric
+  pr_alm_defec : numeric
+  bonificacion : numeric
+  castigo : numeric
+  costos : numeric
+  vr_kilo : numeric
+  vr_bruto : numeric
+  vr_inventario : numeric
+  aporte_asociado : numeric
+  descuento_cooperativo : numeric
+  exento_retencion : boolean
+  retefuente : numeric
+  descuento_financiero : numeric
+  otros_descuentos : numeric
+  neto_a_pagar : numeric
+  forma_pago : character varying
+  numero_cheque : character varying (null)
+  #creado_por_usuario_id : bigint
+  creado_en : timestamp with time zone
+  numero_factura : integer
+  anulacion_bloqueada : boolean
+  estado : character varying
+  anulado_en : timestamp with time zone (null)
+  #anulado_por_usuario_id : bigint (null)
+  #compra_anunciada_id : bigint (null)
+  #remesa_id : bigint (null)
+  corregida : boolean
+  corregida_en : timestamp with time zone (null)
+  #corregida_por_usuario_id : bigint (null)
+  con_cupo : boolean
+  anio : smallint (null)
+  contab : boolean
+  cedula_registro : character varying (null)
+}
+entity compras_cafe_verde {
+  *id : bigint
+  fecha_compra : date
+  numero_factura : integer
+  #agencia_id : bigint
+  #fondo_id : bigint
+  especial : character varying
+  #producto_id : bigint (null)
+  numero_anuncio : character varying
+  fecha_anuncio : date
+  pr_base_cps : numeric
+  cedula : character varying
+  nombres : character varying
+  apellidos : character varying
+  tipo_vendedor : character varying
+  direccion : character varying
+  celular : character varying
+  sacos : integer
+  kilos_brutos : numeric
+  destare : numeric
+  kilos_verdes : numeric
+  kilos_netos : numeric
+  pr_alm_sana : numeric
+  pr_alm_defec : numeric
+  bonificacion : numeric
+  costos : numeric
+  castigo : numeric
+  vr_kilo_comp : numeric
+  vr_kilo : numeric
+  vr_bruto : numeric
+  vr_inventario : numeric
+  aporte_asociado : numeric
+  descuento_cooperativo : numeric
+  exento_retencion : boolean
+  retefuente : numeric
+  descuento_financiero : numeric
+  otros_descuentos : numeric
+  neto_a_pagar : numeric
+  forma_pago : character varying
+  numero_cheque : character varying (null)
+  creado_por_usuario_id : bigint
+  creado_en : timestamp with time zone
+  anulacion_bloqueada : boolean
+  estado : character varying
+  anulado_en : timestamp with time zone (null)
+  #anulado_por_usuario_id : bigint (null)
+  peso_tot_alm : numeric (null)
+  porc_merma : numeric (null)
+  peso_tot_pasilla : numeric (null)
+  porc_kg_pasilla : numeric (null)
+  peso_alm_sana : numeric (null)
+  factor : numeric (null)
+  #remesa_id : bigint (null)
+  corregida : boolean
+  corregida_en : timestamp with time zone (null)
+  #corregida_por_usuario_id : bigint (null)
+  anio : smallint (null)
+  contab : boolean
+  cedula_registro : character varying (null)
+}
+entity compras_pasilla {
+  *id : bigint
+  fecha_compra : date
+  numero_factura : integer
+  #agencia_id : bigint
+  #fondo_id : bigint
+  especial : character varying
+  #producto_id : bigint (null)
+  numero_anuncio : character varying
+  fecha_anuncio : date
+  pr_base_cps : numeric
+  cedula : character varying
+  nombres : character varying
+  apellidos : character varying
+  tipo_vendedor : character varying
+  direccion : character varying
+  celular : character varying
+  pr_punto : numeric
+  costos : numeric
+  peso_almendra : numeric
+  porc_almendra : numeric
+  sacos : integer
+  kilos_brutos : numeric
+  destare : numeric
+  kilos_netos : numeric
+  vr_kilo : numeric
+  vr_bruto : numeric
+  vr_inventario : numeric
+  aporte_asociado : numeric
+  descuento_cooperativo : numeric
+  exento_retencion : boolean
+  retefuente : numeric
+  descuento_financiero : numeric
+  otros_descuentos : numeric
+  neto_a_pagar : numeric
+  forma_pago : character varying
+  numero_cheque : character varying (null)
+  creado_por_usuario_id : bigint
+  creado_en : timestamp with time zone
+  anulacion_bloqueada : boolean
+  estado : character varying
+  anulado_en : timestamp with time zone (null)
+  #anulado_por_usuario_id : bigint (null)
+  #remesa_id : bigint (null)
+  corregida : boolean
+  corregida_en : timestamp with time zone (null)
+  #corregida_por_usuario_id : bigint (null)
+  anio : smallint (null)
+  contab : boolean
+  cedula_registro : character varying (null)
+}
+entity consecutivos_factura {
+  *agencia_id : bigint
+  ultimo_numero : integer
+}
+entity consecutivos_remision_agencia {
+  *agencia_id : bigint
+  ultimo_consecutivo : integer
+}
+entity consecutivos_transaccion {
+  *agencia_id : bigint
+  *codigo : character varying
+  ultimo_consecutivo : integer
+}
+entity contabilizaciones {
+  *id : bigint
+  creado_en : timestamp with time zone
+  #creado_por_usuario_id : bigint
+  compras : integer
+  lineas_plano : integer
+  lineas_ds : integer
+  archivo : bytea
+}
+entity cuentas_contabilizado {
+  *id : bigint
+  archivo : character varying
+  tipo : character varying
+  secuencia : smallint
+  concepto : character varying
+  descripcion : character varying
+  cuenta : character varying
+  deb_cred : character
+  forma_de_pago : character varying
+  cedula : character varying
+  centro_costo : character varying
+  con_producto : boolean
+}
+entity cuentas_por_cobrar {
+  *id : bigint
+  #agencia_id : bigint
+  modulo_compra : character varying
+  compra_id : bigint
+  numero_factura : integer
+  cedula_vendedor : character varying
+  cedula_fiel : character varying
+  valor : numeric
+  estado : character varying
+  creado_en : timestamp with time zone
+}
+entity cupos_anuncios {
+  *id : bigint
+  #anuncio_agencia_id : bigint
+  cupo : numeric
+}
+entity cupos_ness {
+  *id : integer
+  cedula : text (null)
+  nombres : text (null)
+  programa : text (null)
+  cupo : text (null)
+}
+entity empaques {
+  *id : bigint
+  id_transaccion : character varying
+  #agencia_id : bigint
+  tipo_empaque : character varying
+  fecha : date
+  cedula : character varying
+  detalle : character varying (null)
+  entradas : integer
+  salidas : integer
+  creado_en : timestamp with time zone
+}
+entity fondos {
+  *id : bigint
+  codigo : character varying
+  nombre : character varying
+  activo : boolean
+}
+entity formas_pago_compras {
+  *origen : character varying
+  *origen_id : bigint
+  efectivo : numeric
+  cheque : numeric
+  transferencia : numeric
+  datafono : numeric
+  numero_cheque : character varying (null)
+}
+entity historial_cambios {
+  *id : bigint
+  fecha : timestamp with time zone
+  #usuario_id : bigint
+  entidad : character varying
+  entidad_id : bigint
+  accion : character varying
+  #agencia_id : bigint (null)
+  antes : jsonb (null)
+  despues : jsonb (null)
+}
+entity inventarios {
+  *id : bigint
+  modulo_compra : character varying
+  compra_id : bigint
+  #agencia_id : bigint
+  #producto_id : bigint
+  especial : character varying
+  numero_factura : integer
+  fecha_compra : date
+  sacos : integer (null)
+  kilos_brutos : numeric (null)
+  kilos_netos : numeric
+  saldo_kilos : numeric
+  factor : numeric (null)
+  vr_inventario : numeric
+  creado_en : timestamp with time zone
+}
+entity movimientos_caja {
+  *id : bigint
+  id_transaccion : character varying
+  #agencia_id : bigint
+  #fondo_id : bigint
+  fecha : date
+  cedula : character varying
+  detalle : character varying (null)
+  entradas : numeric
+  salidas : numeric
+  forma_pago : character varying (null)
+  numero_cheque : character varying (null)
+  creado_en : timestamp with time zone
+}
+entity movimientos_caja_menor {
+  *id : bigint
+  id_transaccion : character varying
+  #agencia_id : bigint
+  #fondo_id : bigint
+  fecha : date
+  cedula : character varying
+  detalle : character varying (null)
+  entradas : numeric
+  salidas : numeric
+  forma_pago : character varying (null)
+  numero_cheque : character varying (null)
+  creado_en : timestamp with time zone
+}
+entity permisos {
+  *id : bigint
+  #usuario_id : bigint
+  pantalla : character varying
+  #concedido_por : bigint
+  concedido_en : timestamp with time zone
+}
+entity prefijos_sugeridos {
+  *agencia_id : bigint
+  prefijo : character varying
+}
+entity productos {
+  *id : bigint
+  especial : character varying
+  #fondo_id : bigint
+  codigo : character varying
+  nombre : character varying (null)
+  aplica_umbral_especiales : boolean
+}
+entity registros_control {
+  *id : bigint
+  activo : boolean
+  numero_registro_control : integer
+  kg_excelso : integer
+  base_retencion : numeric
+  base_carga : integer
+  porcentaje_retencion : numeric
+  base_pasilla : numeric
+  porc_kg_pasilla_promedio : numeric
+  punto_compra : character varying
+  prefijo : character varying
+  costos : numeric
+  tamano_muestra : numeric
+  porcentaje_cafe_verde : numeric
+  factor_base : numeric
+  porc_aportes_asociados : numeric
+  porc_desc_coop_no_asociados : numeric
+  cedula_fiel : character varying
+  resolucion_dian : character varying
+  fecha_resolucion : date
+  desde_resolucion : integer
+  hasta_resolucion : integer
+  vigencia : integer
+  #agencia_id : bigint
+  umbral_cafes_especiales : numeric
+  peso_tot_alm_cv : numeric
+  peso_tot_pasilla_cv : numeric
+  peso_alm_sana_cv : numeric
+  pr_alm_sana_cv : numeric
+  pr_alm_defec_cv : numeric
+}
+entity remesas {
+  *id : bigint
+  #agencia_id : bigint
+  #fondo_id : bigint
+  consecutivo : integer (null)
+  numero_remesa : character varying
+  especial_filtro : character varying (null)
+  cantidad_empaques : integer (null)
+  tipo_empaque : character varying (null)
+  estado : character varying
+  #creado_por_usuario_id : bigint
+  creado_en : timestamp with time zone
+  #desmarcado_por_usuario_id : bigint (null)
+  desmarcado_en : timestamp with time zone (null)
+  #remision_id : bigint (null)
+  observacion : character varying (null)
+  de_access : boolean
+}
+entity remisiones {
+  *id : bigint
+  numero_remision_anterior : integer (null)
+  #agencia_id : bigint
+  fecha_remision : date
+  destino : character varying (null)
+  #conductor_tercero_id : bigint (null)
+  exportado : boolean
+  creado_por_usuario_id : bigint
+  creado_en : timestamp with time zone
+  #fondo_id : bigint (null)
+  consecutivo : integer (null)
+  numero_remision : character varying
+  estado : character varying
+  #anulada_por_usuario_id : bigint (null)
+  anulada_en : timestamp with time zone (null)
+  de_access : boolean
+}
+entity remisiones_detalle {
+  *id : bigint
+  #remision_id : bigint
+  #inventario_id : bigint
+  cantidad : numeric
+  valor_unitario : numeric
+  valor_salida : numeric
+  sacos : integer (null)
+  kilos_brutos : numeric (null)
+  factor_salida : numeric (null)
+}
+entity roles {
+  *id : bigint
+  nombre : character varying
+}
+entity suministros {
+  *id : bigint
+  id_transaccion : character varying
+  #agencia_id : bigint
+  #fondo_id : bigint
+  fecha : date
+  cedula : character varying
+  detalle : character varying (null)
+  entradas : numeric
+  salidas : numeric
+  forma_pago : character varying (null)
+  numero_cheque : character varying (null)
+  creado_en : timestamp with time zone
+}
+entity terceros {
+  *id : bigint
+  identificacion : character varying
+  primer_nombre : character varying
+  segundo_nombre : character varying (null)
+  primer_apellido : character varying (null)
+  segundo_apellido : character varying (null)
+  #agencia_id : bigint (null)
+  fecha_nacimiento : date (null)
+  direccion : character varying
+  telefono : character varying
+  fecha_afiliacion : date (null)
+  tipo : character varying
+  activo : boolean
+  fallecido : boolean
+  retirado : boolean
+  empresa_transporte : character varying (null)
+  vehiculo : character varying (null)
+  actualizado_en : timestamp without time zone (null)
+  numero_registro : integer (null)
+  exportado : boolean (null)
+  nuevo : boolean (null)
+  pais : character varying (null)
+  sexo : character varying (null)
+  asociacion : boolean (null)
+  aceptado : boolean (null)
+  habil : boolean (null)
+  estado_civil : character varying (null)
+  lugar_nacimiento : character varying (null)
+  cedula_cafetera : character varying (null)
+  acta : character varying (null)
+  observacion : character varying (null)
+  ciudad : character varying (null)
+  codigo_postal : character varying (null)
+  email : character varying (null)
+  razon_social : character varying (null)
+  clasificacion : character varying (null)
+}
+entity usuarios {
+  *id : bigint
+  usuario : character varying
+  contrasena_hash : character varying
+  activo : boolean
+  #rol_id : bigint
+  #agencia_id : bigint
+  #ultima_agencia_id : bigint (null)
+  cedula : character varying (null)
+  version_token : integer
+}
+entity usuarios_agencias {
+  *id : bigint
+  #usuario_id : bigint
+  #agencia_id : bigint
+}
+agencias ||--o{ anulaciones : agencia_id
+usuarios ||--o{ anulaciones : usuario_id
+fondos ||--o{ anuncios : fondo_id
+agencias ||--o{ anuncios_agencias : agencia_id
+anuncios ||--o{ anuncios_agencias : anuncio_id
+usuarios ||--o{ cargas_cupos_ness : usuario_id
+agencias ||--o{ codigos_contables_agencia : agencia_id
+agencias ||--o{ compras_anunciadas : agencia_id
+agencias ||--o{ compras_cafe_seco : agencia_id
+usuarios ||--o{ compras_cafe_seco : anulado_por_usuario_id
+compras_anunciadas ||--o{ compras_cafe_seco : compra_anunciada_id
+usuarios ||--o{ compras_cafe_seco : corregida_por_usuario_id
+usuarios ||--o{ compras_cafe_seco : creado_por_usuario_id
+fondos ||--o{ compras_cafe_seco : fondo_id
+productos ||--o{ compras_cafe_seco : producto_id
+remesas ||--o{ compras_cafe_seco : remesa_id
+agencias ||--o{ compras_cafe_verde : agencia_id
+usuarios ||--o{ compras_cafe_verde : anulado_por_usuario_id
+usuarios ||--o{ compras_cafe_verde : corregida_por_usuario_id
+fondos ||--o{ compras_cafe_verde : fondo_id
+productos ||--o{ compras_cafe_verde : producto_id
+remesas ||--o{ compras_cafe_verde : remesa_id
+agencias ||--o{ compras_pasilla : agencia_id
+usuarios ||--o{ compras_pasilla : anulado_por_usuario_id
+usuarios ||--o{ compras_pasilla : corregida_por_usuario_id
+fondos ||--o{ compras_pasilla : fondo_id
+productos ||--o{ compras_pasilla : producto_id
+remesas ||--o{ compras_pasilla : remesa_id
+agencias ||--o{ consecutivos_factura : agencia_id
+agencias ||--o{ consecutivos_remision_agencia : agencia_id
+agencias ||--o{ consecutivos_transaccion : agencia_id
+usuarios ||--o{ contabilizaciones : creado_por_usuario_id
+agencias ||--o{ cuentas_por_cobrar : agencia_id
+anuncios_agencias ||--o{ cupos_anuncios : anuncio_agencia_id
+agencias ||--o{ empaques : agencia_id
+agencias ||--o{ historial_cambios : agencia_id
+usuarios ||--o{ historial_cambios : usuario_id
+agencias ||--o{ inventarios : agencia_id
+productos ||--o{ inventarios : producto_id
+agencias ||--o{ movimientos_caja : agencia_id
+fondos ||--o{ movimientos_caja : fondo_id
+agencias ||--o{ movimientos_caja_menor : agencia_id
+fondos ||--o{ movimientos_caja_menor : fondo_id
+usuarios ||--o{ permisos : concedido_por
+usuarios ||--o{ permisos : usuario_id
+agencias ||--o{ prefijos_sugeridos : agencia_id
+fondos ||--o{ productos : fondo_id
+agencias ||--o{ registros_control : agencia_id
+agencias ||--o{ remesas : agencia_id
+usuarios ||--o{ remesas : creado_por_usuario_id
+usuarios ||--o{ remesas : desmarcado_por_usuario_id
+fondos ||--o{ remesas : fondo_id
+remisiones ||--o{ remesas : remision_id
+agencias ||--o{ remisiones : agencia_id
+usuarios ||--o{ remisiones : anulada_por_usuario_id
+terceros ||--o{ remisiones : conductor_tercero_id
+fondos ||--o{ remisiones : fondo_id
+inventarios ||--o{ remisiones_detalle : inventario_id
+remisiones ||--o{ remisiones_detalle : remision_id
+agencias ||--o{ suministros : agencia_id
+fondos ||--o{ suministros : fondo_id
+agencias ||--o{ terceros : agencia_id
+agencias ||--o{ usuarios : agencia_id
+roles ||--o{ usuarios : rol_id
+agencias ||--o{ usuarios : ultima_agencia_id
+agencias ||--o{ usuarios_agencias : agencia_id
+usuarios ||--o{ usuarios_agencias : usuario_id
+@enduml

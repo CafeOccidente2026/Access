@@ -1,0 +1,90 @@
+@startuml clases-purchases-remittance
+title Clases — purchases-remittance
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class RemittanceController {
+  }
+}
+package "dto" {
+  class RemittanceFiles <<record>> {
+    number : String
+    coffeeType : String
+    agencyName : String
+    generatedAt : LocalDateTime
+    lines : List<RemittanceLine>
+  }
+  class RemittanceLine <<record>> {
+    idNumber : String
+    sellerName : String
+    purchaseDateTime : LocalDateTime
+    invoice : String
+    fundCode : String
+    specialType : String
+    announcementDate : LocalDate
+    netKg : BigDecimal
+    factor : BigDecimal
+    kas : BigDecimal
+    grossValue : BigDecimal
+    unitPrice : BigDecimal
+    healthyPrice : BigDecimal
+    bonus : BigDecimal
+    healthyPercentage : BigDecimal
+    huskPercentage : BigDecimal
+    wastePercentage : BigDecimal
+    announcementBasePrice : BigDecimal
+    bonusTotal : BigDecimal
+    purchaseBasePrice : BigDecimal
+  }
+  class RemittanceResponse <<record>> {
+    id : Long
+    number : String
+    fundCode : String
+    specialType : String
+    packagingQuantity : Integer
+    packagingType : String
+    status : String
+    createdAt : Instant
+    purchases : int
+    netKg : BigDecimal
+    fromRemission : boolean
+    fromAccess : boolean
+  }
+}
+package "repository" {
+  class RemittanceRepository {
+    COMMON : static final String
+    DRY_LIKE : static final String
+    PURCHASES : static final String
+    SELLER : static final String
+    JOINS : static final String
+    RESPONSE : static final String
+    LOCK : static final Map<AnnulmentModule, String>
+    ASSIGN : static final Map<AnnulmentModule, String>
+    RELEASE : static final List<String>
+    jdbc : NamedParameterJdbcTemplate
+    clock : Clock
+  }
+}
+package "service" {
+  interface RemittanceService {
+    + findByNumber(number) : List<RemittanceResponse>
+    + files(id) : RemittanceFiles
+    + unmark(id) : RemittanceResponse
+  }
+}
+package "service/impl" {
+  class RemittanceServiceImpl {
+    currentAgencyProvider : CurrentAgencyProvider
+    securityUtils : SecurityUtils
+    history : ChangeHistoryService
+  }
+}
+RemittanceController --> RemittanceService
+RemittanceFiles --> RemittanceLine
+RemittanceService <|.. RemittanceServiceImpl
+RemittanceServiceImpl --> RemittanceRepository
+@enduml

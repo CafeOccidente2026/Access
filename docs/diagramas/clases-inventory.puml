@@ -1,0 +1,225 @@
+@startuml clases-inventory
+title Clases — inventory
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class InventoryMovementController {
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+  class InventoryReportController {
+    currentAgencyProvider : CurrentAgencyProvider
+    clock : Clock
+  }
+  class RemissionController {
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+package "dto" {
+  class InventoryMovementResponse <<record>> {
+    id : Long
+    purchaseModule : InventoryMovement.PurchaseModule
+    purchaseId : Long
+    agencyId : Long
+    agencyName : String
+    productCode : String
+    specialType : String
+    invoiceNumber : Integer
+    purchaseDate : LocalDate
+    sacos : Integer
+    grossKg : BigDecimal
+    netKg : BigDecimal
+    remainingKg : BigDecimal
+    healthyPercentage : BigDecimal
+    inventoryValue : BigDecimal
+    idNumber : String
+    fundCode : String
+    remitted : boolean
+  }
+  class InventoryReportRow <<record>> {
+    date : LocalDate
+    invoiceNumber : Integer
+    remissionNumber : String
+    productCode : String
+    specialType : String
+    netKg : BigDecimal
+    healthyPercentage : BigDecimal
+    inventoryValue : BigDecimal
+    quantity : BigDecimal
+    exitPercentage : BigDecimal
+    outputValue : BigDecimal
+    label : String
+  }
+  class ProductCodeOption <<record>> {
+    code : String
+    name : String
+  }
+  class RemissionLineRequest <<record>> {
+    inventoryMovementId : Long
+  }
+  class RemissionLineResponse <<record>> {
+    id : Long
+    inventoryMovementId : Long
+    quantity : BigDecimal
+    unitValue : BigDecimal
+    outputValue : BigDecimal
+    specialType : String
+    healthyPercentage : BigDecimal
+    fundCode : String
+    sacos : Integer
+    grossKg : BigDecimal
+    exitPercentage : BigDecimal
+  }
+  class RemissionRequest <<record>> {
+    remissionDate : LocalDate
+    destination : String
+    conductorIdNumber : String
+    lines : List<RemissionLineRequest>
+    packagingQuantity : Integer
+    packagingType : String
+  }
+  class RemissionResponse <<record>> {
+    id : Long
+    remissionNumber : Integer
+    agencyId : Long
+    agencyName : String
+    remissionDate : LocalDate
+    destination : String
+    conductorIdNumber : String
+    conductorName : String
+    transportCompany : String
+    vehiclePlate : String
+    exported : boolean
+    lines : List<RemissionLineResponse>
+    displayNumber : String
+    status : String
+    remittanceId : Long
+    fromAccess : boolean
+  }
+}
+package "entity" {
+  class InventoryMovement {
+    id : Long
+    purchaseModule : PurchaseModule
+    purchaseId : Long
+    agency : Agency
+    productCode : ProductCode
+    specialType : String
+    invoiceNumber : Integer
+    purchaseDate : LocalDate
+    sacos : Integer
+    grossKg : BigDecimal
+    netKg : BigDecimal
+    remainingKg : BigDecimal
+    healthyPercentage : BigDecimal
+    inventoryValue : BigDecimal
+    createdAt : Instant
+  }
+  class Remission {
+    id : Long
+    remissionNumber : Integer
+    agency : Agency
+    remissionDate : LocalDate
+    destination : String
+    conductor : Grower
+    exported : boolean
+    createdByUserId : Long
+    createdAt : Instant
+    fund : Fund
+    sequenceNumber : Integer
+    displayNumber : String
+    status : String
+    annulledByUserId : Long
+    annulledAt : Instant
+    fromAccess : boolean
+  }
+  class RemissionLine {
+    id : Long
+    quantity : BigDecimal
+    unitValue : BigDecimal
+    outputValue : BigDecimal
+    sacos : Integer
+    grossKg : BigDecimal
+    exitPercentage : BigDecimal
+  }
+}
+package "repository" {
+  class CodeTotals <<record>> {
+    kg : BigDecimal
+    value : BigDecimal
+    kgFactor : BigDecimal
+  }
+  interface InventoryMovementRepository {
+    + findByPurchaseModuleAndPurchaseId(purchaseModule, purchaseId) : Optional<InventoryMovement>
+    + findByAgencyIdOrderByPurchaseDateDesc(agencyId) : List<InventoryMovement>
+    + findByAgencyIdAndPurchaseDateLessThanEqual(agencyId, to) : List<InventoryMovement>
+  }
+  class RemissionConsecutiveRepository {
+    jdbc : NamedParameterJdbcTemplate
+  }
+  interface RemissionLineRepository {
+    + findByRemissionId(remissionId) : List<RemissionLine>
+    + findByRemissionAgencyIdAndRemissionRemissionDateLessThanEqual(agencyId, to) : List<RemissionLine>
+  }
+  interface RemissionRepository {
+    + findByAgencyIdOrderByRemissionNumberDesc(agencyId) : List<Remission>
+    + findByAgencyIdAndRemissionNumber(agencyId, remissionNumber) : Optional<Remission>
+    + findByAgencyIdAndDisplayNumberIgnoreCase(agencyId, displayNumber) : Optional<Remission>
+  }
+}
+package "service" {
+  interface InventoryMovementService {
+    + recordFromPurchase(purchaseModule, purchaseId, agencyId, productCodeId, specialType, invoiceNumber, purchaseDate, sacos, grossKg, netKg, healthyPercentage, inventoryValue) : void
+    + listByAgency(agencyId) : List<InventoryMovementResponse>
+    + findById(agencyId, id) : InventoryMovementResponse
+  }
+  class InventoryReportService {
+    productCodeRepository : ProductCodeRepository
+  }
+  interface RemissionService {
+    + create(request) : RemissionResponse
+    + findById(id) : RemissionResponse
+    + listByAgency(agencyId) : List<RemissionResponse>
+    + findByNumber(agencyId, displayNumber) : Optional<RemissionResponse>
+    + annul(id, reason) : RemissionResponse
+  }
+}
+package "service/impl" {
+  class InventoryMovementServiceImpl {
+    agencyRepository : AgencyRepository
+    productCodeRepository : ProductCodeRepository
+  }
+  class RemissionServiceImpl {
+    agencyRepository : AgencyRepository
+    growerRepository : GrowerRepository
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+    controlRecordService : ControlRecordService
+    remittances : RemittanceRepository
+    history : ChangeHistoryService
+    annulmentLog : AnnulmentLogService
+  }
+}
+InventoryMovementController --> InventoryMovementService
+InventoryReportController --> InventoryReportService
+RemissionController --> RemissionService
+InventoryMovementResponse --> InventoryMovement
+RemissionRequest --> RemissionLineRequest
+RemissionResponse --> RemissionLineResponse
+RemissionLine --> InventoryMovement
+RemissionLine --> Remission
+InventoryMovementRepository ..> InventoryMovement
+RemissionLineRepository ..> RemissionLine
+RemissionRepository ..> Remission
+InventoryMovementService <|.. InventoryMovementServiceImpl
+InventoryMovementServiceImpl --> InventoryMovementRepository
+RemissionService <|.. RemissionServiceImpl
+RemissionServiceImpl --> InventoryMovementRepository
+RemissionServiceImpl --> RemissionConsecutiveRepository
+RemissionServiceImpl --> RemissionLineRepository
+RemissionServiceImpl --> RemissionRepository
+InventoryReportService --> InventoryMovementRepository
+InventoryReportService --> RemissionLineRepository
+@enduml
