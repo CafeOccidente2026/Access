@@ -30,12 +30,14 @@ Explica, sin claves, dónde está cada parte de ApliCompras y cómo hacer las ta
 | **Parte**         | **Qué es**                                                                                                                                                           |
 |-------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Aplicación**    | https://compras.cafeoccidente.co (Angular + Spring Boot).                                                                                                            |
-| **Servidor**      | Droplet «cafeoccidente-web» en DigitalOcean (NYC3), IP pública \<IP_SERVIDOR_PRODUCCION\>, Ubuntu 24.04 con Docker: contenedores web (Caddy), backend y backup.                    |
+| **Servidor**      | Droplet «cafeoccidente-web» en DigitalOcean (NYC3), IP pública \<IP_SERVIDOR_PRODUCCION\> (ver la nota de abajo), Ubuntu 24.04 con Docker: contenedores web (Caddy), backend y backup.                    |
 | **Base de datos** | PostgreSQL 18 administrado «cafeoccidente-db» (NYC3). Solo acepta conexiones del Droplet. Mantenimiento de DigitalOcean: sábados de 10:00 a 14:00.                   |
 | **Respaldos**     | Bucket privado «cafeoccidente-compras-respaldos» en Spaces (ATL1): uno diario a las 23:00, se guardan 30 días. La base además tiene sus propios respaldos de 7 días. |
 | **Dominio**       | cafeoccidente.co en Cloudflare. Registro A «compras» → IP del Droplet, **sin proxy** (nube gris).                                                                    |
 | **Código**        | GitHub, organización CafeOccidente2026, repositorio Access. Rama de trabajo develop; producción = main.                                                              |
 | **Calidad**       | GitHub Actions (pruebas) y SonarCloud (cobertura y duplicación) en cada Pull Request.                                                                                |
+
+> **Nota:** en este manual y en los scripts del repositorio la IP del servidor aparece como **\<IP_SERVIDOR_PRODUCCION\>**. La IP real está en el gestor de claves de la empresa y en DigitalOcean > Droplets > cafeoccidente-web. Se reemplaza al copiar cada comando.
 
 # 3. Dónde están los accesos
 
