@@ -1,8 +1,8 @@
 """
 Comprueba la resolucion DIAN de un punto recien cargado (2-dic): que este vigente el dia en que se abre el sistema y que
 le quede numeracion para la proxima factura. Solo lee. Lo llama carga_definitiva.py despues de cargar cada punto.
-Si no sirve, sale con codigo 1 y lo dice: la carga definitiva se detiene y nada se inventa (la resolucion se corrige en
-Access o se reingresa en la web con los datos que de el area). Con --solo-avisar (el ensayo) avisa y sale con 0.
+Decision del 9-dic: si no sirve, AVISA y sale con 0, tambien en la carga definitiva (antes la detenia). Nada se inventa:
+la web no deja facturar en ese punto hasta que el area registre la resolucion vigente en el Registro de Control.
 
   python scripts/comprobar_resolucion.py --base cafeoccidente --carpeta <CSV del punto> --vigente-al 2026-12-09
 """
@@ -20,7 +20,6 @@ def main():
     parser.add_argument("--base", required=True)
     parser.add_argument("--carpeta", required=True, help="carpeta con los CSV del punto (su regcontrol_migrar.csv)")
     parser.add_argument("--vigente-al", required=True, type=date.fromisoformat)
-    parser.add_argument("--solo-avisar", action="store_true", help="ensayo: avisa pero no detiene")
     args = parser.parse_args()
     migrar_punto.DATA_DIR = Path(args.carpeta)
 
@@ -42,15 +41,19 @@ def main():
         number, issued, months, last_number = found
         problems = resolution_problems(issued, months, last_number, (last_invoice[0] if last_invoice else 0) + 1,
                                        args.vigente_al)
+    code, lines = resolution_message(agency, number, args.vigente_al, problems)
+    print("\n".join(lines))
+    return code
+
+
+def resolution_message(agency, number, day, problems):
+    """(codigo de salida, lineas): vigente, o el AVISO con cada problema. Nunca detiene la carga (9-dic)."""
     if not problems:
-        print(f"  {agency}: resolucion DIAN {number} vigente el {args.vigente_al}.")
-        return 0
-    word = "AVISO (ensayo)" if args.solo_avisar else "SE DETIENE"
-    print(f"  {word}: la resolucion DIAN {number} de {agency} no sirve el {args.vigente_al}:")
-    for problem in problems:
-        print(f"    - {problem}")
-    print("  Se corrige en Access antes de la copia final, o se reingresa en la web con los datos que de el area.")
-    return 0 if args.solo_avisar else 1
+        return 0, [f"  {agency}: resolucion DIAN {number} vigente el {day}."]
+    return 0, ([f"  AVISO: la resolucion DIAN {number} de {agency} no sirve el {day}:"]
+               + [f"    - {problem}" for problem in problems]
+               + ["  La web no deja facturar en este punto hasta que el area registre la resolucion vigente en su"
+                  " Registro de Control."])
 
 
 if __name__ == "__main__":
