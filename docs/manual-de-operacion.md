@@ -6,8 +6,8 @@ Sistema de Compras de Café — Migración de Access a aplicación web
 
 | **Dato**                    | **Valor**                                                               |
 |-----------------------------|-------------------------------------------------------------------------|
-| **Versión**                 | 1.1                                                                     |
-| **Fecha**                   | 8 de diciembre de 2026                                                  |
+| **Versión**                 | 1.2                                                                     |
+| **Fecha**                   | 9 de diciembre de 2026                                                  |
 | **Elaborado por**           | Daniers Alexander Solarte Limas — Practicante de Ingeniería de Software |
 | **Dirigido a**              | Persona de la empresa que recibe y administra ApliCompras               |
 | **Documento base**          | docs/despliegue-digitalocean.md del repositorio                         |
@@ -15,7 +15,7 @@ Sistema de Compras de Café — Migración de Access a aplicación web
 
 # 1. Para qué sirve este manual
 
-Explica, sin claves, dónde está cada parte de ApliCompras y cómo hacer las tareas de operación: entrar al servidor, actualizar la aplicación, sacar y restaurar respaldos, consultar la base y resolver los problemas más comunes. Las claves están en el gestor de contraseñas de la empresa; nunca se escriben en documentos, chats ni capturas.
+Explica, sin claves, dónde está cada parte de ApliCompras y cómo hacer las tareas de operación: entrar al servidor, actualizar la aplicación, sacar y restaurar respaldos, consultar y corregir datos de configuración en la base y resolver los problemas más comunes. Las claves están en el gestor de contraseñas de la empresa; nunca se escriben en documentos, chats ni capturas.
 
 |                                                                                                                                                                                                                                                                                                                                                 |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -50,6 +50,7 @@ Todas las cuentas están a nombre de la empresa. En el gestor de contraseñas de
 | **Clave de sudo de «despliegue»**           | Solo para tareas de sistema (actualizar Ubuntu, reiniciar).                                                            |
 | **Usuario doadmin de la base**              | Crear o cambiar roles de la base (Databases → Connection details).                                                     |
 | **Rol «consulta» de la base**               | Consultar con pgAdmin o DBeaver, solo lectura.                                                                         |
+| **Rol «editor» de la base**                 | Corregir datos de configuración con pgAdmin (sección 10). Su clave queda en el servidor: «cat ~/editor-bd.clave».      |
 | **Llave de Spaces (limitada al bucket)**    | La usa el contenedor de respaldo. Si se expone, se borra y se crea otra.                                               |
 | **Usuario «admin» de ApliCompras**          | Administrador de la aplicación.                                                                                        |
 | **Códigos de verificación (2FA)**           | En el autenticador con el correo de la empresa.                                                                        |
@@ -176,7 +177,46 @@ El Contabilizado (solo Administrador) genera ArchPlano.xlsx y ArchPlanoDS.xlsx c
 
 Para revisar qué falta, correr en pgAdmin (rol consulta, base cafeoccidente) la consulta 20-faltantes-contabilizado.sql, que solo lee.
 
-# 10. Puntos de retorno
+# 10. Editar datos en pgAdmin
+
+Para corregir **datos de configuración** que la aplicación no deja cambiar se entra con el rol «editor». Se conecta igual que el rol consulta (sección 8), con usuario **editor**. Ese rol puede leer todo menos las claves de los usuarios. Solo puede agregar o modificar filas en estas seis tablas:
+
+| **Tabla**                     | **Para qué**                                                                       |
+|-------------------------------|------------------------------------------------------------------------------------|
+| **agencias**                  | Nombre, nombre de Access, prefijo del punto, activa.                               |
+| **codigos_contables_agencia** | Códigos del Contabilizado de cada agencia (CCosto, CodComp, CodComp DS…).          |
+| **cuentas_contabilizado**     | Cuentas, descripciones y débito/crédito de ArchPlano y ArchPlanoDS.                |
+| **terceros**                  | Datos de un vendedor (ciudad, dirección, teléfono…).                               |
+| **registros_control**         | Parámetros del Registro de Control (% de retención, resolución DIAN, fiel…).       |
+| **productos**                 | Agregar o corregir un código de producto (la aplicación no tiene pantalla).        |
+
+No puede borrar filas ni vaciar tablas, ni crear o cambiar tablas. Tampoco puede escribir en compras, remisiones, remesas, anulaciones, usuarios, historial ni en el historial de Flyway. Tiene máximo 3 conexiones y cada consulta se cancela a los 2 minutos.
+
+**Reglas:**
+
+> 1\. **Respaldo antes**, siempre, aunque sea un solo dato. Entrar al servidor (sección 4) y correr «\$C exec -T backup respaldo.sh ahora \</dev/null». Anotar el nombre del respaldo que muestra («Respaldo listo: spaces:...»).
+>
+> 2\. **Solo configuración.** Todo lo demás se hace **desde la aplicación**: compras, anulaciones, correcciones, remisiones, remesas, anuncios, cupos, usuarios y permisos, suministros, caja y el Contabilizado. La aplicación valida, calcula y deja la huella en el Historial; pgAdmin no hace nada de eso.
+>
+> 3\. Primero la pantalla de la aplicación: el prefijo del punto (Usuarios), los códigos y cuentas (Contabilizado), los terceros (Vendedores) y el Registro de Control se editan ahí, y ahí sí quedan en el Historial; pgAdmin es solo para lo que la pantalla no permite.
+>
+> 4\. Un cambio a la vez, en el Query Tool, con «WHERE id = …» exacto. Nunca un UPDATE sin WHERE. Antes del UPDATE, correr el mismo WHERE con un SELECT y revisar que salga solo la fila esperada.
+>
+> 5\. No cambiar columnas «id» ni «agencia_id», ni el código de un producto que ya tiene compras: otras tablas dependen de ellos.
+>
+> 6\. Anotar en la bitácora qué se cambió, por qué, quién lo pidió y el nombre del respaldo. El cambio no queda en el Historial de la aplicación.
+>
+> 7\. Si algo sale mal, no intentar arreglarlo a mano: restaurar el respaldo del paso 1 (sección 7.2).
+
+**Crear el rol** (una vez; lo corre quien tenga la clave de doadmin):
+
+> scp deploy/digitalocean/21-rol-editor-bd.sh despliegue@\<IP_SERVIDOR_PRODUCCION\>:~/
+>
+> ssh -t despliegue@\<IP_SERVIDOR_PRODUCCION\> 'sh ~/21-rol-editor-bd.sh' \# pide la clave de doadmin
+>
+> ssh despliegue@\<IP_SERVIDOR_PRODUCCION\> 'cat ~/editor-bd.clave' \# la clave del rol: va al gestor de contraseñas
+
+# 11. Puntos de retorno
 
 | **Tag de git**               | **Qué deja volver atrás**                                |
 |------------------------------|----------------------------------------------------------|
@@ -187,7 +227,7 @@ Para revisar qué falta, correr en pgAdmin (rol consulta, base cafeoccidente) la
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Un tag regresa solo el código. Los datos se regresan con el respaldo que el script de despliegue saca antes de actualizar (sección 7.2). Las migraciones de Flyway no se deshacen solas: volver atrás de una migración se hace restaurando ese respaldo. |
 
-# 11. Problemas comunes
+# 12. Problemas comunes
 
 | **Problema**                                     | **Qué hacer**                                                                                                                                                                  |
 |--------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -200,7 +240,7 @@ Para revisar qué falta, correr en pgAdmin (rol consulta, base cafeoccidente) la
 | **El Contabilizado deja un punto pendiente**     | Leer el aviso: completar los códigos, el % de retención o la cédula del usuario (sección 9) y volver a Generar.                                                                |
 | **Error después de actualizar**                  | Leer el log del backend. Si no se resuelve, restaurar el respaldo que el script tomó antes (sección 7.2) y volver al commit anterior de main con un Pull Request de reversión. |
 
-# 12. Lo que queda pendiente
+# 13. Lo que queda pendiente
 
 | **Tema**                | **Detalle**                                                                                                                                         |
 |-------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -211,9 +251,10 @@ Para revisar qué falta, correr en pgAdmin (rol consulta, base cafeoccidente) la
 | **Archivos de remesa**  | Confirmar con Operaciones, Open y Almacafé que los cuatro archivos cargan bien.                                                                     |
 | **Decisiones del área** | Puntos del RF-35: fondo LF de Access, reimpresión con la resolución de la fecha, usuario admin como creador de lo cargado.                          |
 
-# 13. Control de cambios
+# 14. Control de cambios
 
 | **Versión** | **Cambio**                                                                                                                                   |
 |-------------|----------------------------------------------------------------------------------------------------------------------------------------------|
 | **1.0**     | Versión inicial (4 de diciembre de 2026).                                                                                                    |
 | **1.1**     | 8 de diciembre de 2026: Contabilizado y datos de cada punto, puntos de retorno, nuevas migraciones V39 a V41 y fecha de la carga definitiva. |
+| **1.2**     | 9 de diciembre de 2026: sección 10, Editar datos en pgAdmin con el rol «editor».                                                              |
