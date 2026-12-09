@@ -1,7 +1,8 @@
 #!/bin/sh
 # Limpieza del ensayo (8-dic), antes de la carga definitiva. Deja la base como el respaldo de ANTES del ensayo y le
-# vuelve a poner lo que se hizo a mano desde entonces: agencias, usuarios, permisos, agencias permitidas, el historial
-# de usuarios, permisos y agencias, y los cupos NESS con sus cargas. Todo con su mismo id.
+# vuelve a poner lo que se hizo a mano desde entonces: agencias (con prefijo_punto y activa), codigos contables de las
+# agencias y cuentas del contabilizado (V41), usuarios, permisos, agencias permitidas, el historial de usuarios,
+# permisos, agencias y parametros contables, y los cupos NESS con sus cargas. Todo con su mismo id.
 # Desde deploy/digitalocean/, en el servidor:
 #   ./limpiar-ensayo.sh <respaldo de antes.dump> [tabla:id ...]
 #     tabla:id   filas de prueba que se borran al final, por id exacto (ej. usuarios_agencias:102 usuarios:33250)
@@ -26,9 +27,9 @@ LOG_BACKEND="${LOG_BACKEND:-$C logs backend --since}"
 MIGRACIONES="${MIGRACIONES:-../../cafeoccidente-backend/src/main/resources/db/migration}"
 
 # Se conservan completas, en este orden (las que dependen de otras, despues).
-TABLAS="agencias usuarios permisos usuarios_agencias cupos_ness cargas_cupos_ness"
+TABLAS="agencias codigos_contables_agencia cuentas_contabilizado usuarios permisos usuarios_agencias cupos_ness cargas_cupos_ness"
 # Del historial solo se conservan estas entidades (lo demas era del ensayo).
-HISTORIAL="'USUARIO', 'PERMISO', 'AGENCIA'"
+HISTORIAL="'USUARIO', 'PERMISO', 'AGENCIA', 'PARAMETRO_CONTABLE'"
 
 bd() { $PSQL "$@" </dev/null; }
 
@@ -55,21 +56,24 @@ reponer() {
     return 1
   fi
   $PSQL -1 <<SQL
+-- La llave de cada tabla es id, salvo codigos_contables_agencia (una fila por agencia: agencia_id).
+CREATE FUNCTION pg_temp.llave(t text) RETURNS text LANGUAGE sql AS
+  \$\$ SELECT CASE t WHEN 'codigos_contables_agencia' THEN 'agencia_id' ELSE 'id' END \$\$;
 CREATE FUNCTION pg_temp.reponer(t text) RETURNS void LANGUAGE plpgsql AS \$\$
-DECLARE cols text;
+DECLARE cols text; k text := pg_temp.llave(t);
 BEGIN
   SELECT string_agg(format('%I = EXCLUDED.%I', column_name, column_name), ', ') INTO cols
-  FROM information_schema.columns WHERE table_schema = 'public' AND table_name = t AND column_name <> 'id';
-  EXECUTE format('INSERT INTO public.%I SELECT * FROM conservar.%I ON CONFLICT (id) DO UPDATE SET %s', t, t, cols);
+  FROM information_schema.columns WHERE table_schema = 'public' AND table_name = t AND column_name <> k;
+  EXECUTE format('INSERT INTO public.%I SELECT * FROM conservar.%I ON CONFLICT (%I) DO UPDATE SET %s', t, t, k, cols);
 END \$\$;
 CREATE FUNCTION pg_temp.sobrantes(t text) RETURNS void LANGUAGE plpgsql AS \$\$
-DECLARE ids bigint[];
+DECLARE ids bigint[]; k text := pg_temp.llave(t);
 BEGIN
-  EXECUTE format('SELECT array_agg(id ORDER BY id) FROM public.%I WHERE id NOT IN (SELECT id FROM conservar.%I)', t, t)
-    INTO ids;
+  EXECUTE format('SELECT array_agg(%I ORDER BY %I) FROM public.%I WHERE %I NOT IN (SELECT %I FROM conservar.%I)',
+                 k, k, t, k, k, t) INTO ids;
   IF ids IS NOT NULL THEN
-    RAISE NOTICE '% del respaldo que no estaban el dia de la limpieza (se borran por id): %', t, ids;
-    EXECUTE format('DELETE FROM public.%I WHERE id = ANY (\$1)', t) USING ids;
+    RAISE NOTICE '% del respaldo que no estaban el dia de la limpieza (se borran por %): %', t, k, ids;
+    EXECUTE format('DELETE FROM public.%I WHERE %I = ANY (\$1)', t, k) USING ids;
   END IF;
 END \$\$;
 
@@ -83,6 +87,11 @@ END \$\$;
 
 DO \$\$ BEGIN
   PERFORM pg_temp.reponer('agencias');
+  -- La V41 siembra los codigos y las cuentas: se dejan exactamente como estaban el dia de la limpieza.
+  PERFORM pg_temp.sobrantes('codigos_contables_agencia');
+  PERFORM pg_temp.reponer('codigos_contables_agencia');
+  PERFORM pg_temp.sobrantes('cuentas_contabilizado');
+  PERFORM pg_temp.reponer('cuentas_contabilizado');
   PERFORM pg_temp.reponer('usuarios');
   -- La V38 crea una agencia permitida por usuario: las del respaldo que no esten guardadas se borran antes de reponer.
   PERFORM pg_temp.sobrantes('cargas_cupos_ness');
@@ -100,8 +109,8 @@ INSERT INTO historial_cambios SELECT * FROM conservar.historial_cambios ON CONFL
 $BORRAR
 
 DO \$\$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['agencias', 'usuarios', 'permisos', 'usuarios_agencias', 'cupos_ness', 'cargas_cupos_ness',
-                           'historial_cambios'] LOOP
+  FOREACH t IN ARRAY ARRAY['agencias', 'cuentas_contabilizado', 'usuarios', 'permisos', 'usuarios_agencias',
+                           'cupos_ness', 'cargas_cupos_ness', 'historial_cambios'] LOOP
     EXECUTE format('SELECT setval(pg_get_serial_sequence(%L, ''id''), (SELECT COALESCE(max(id), 1) FROM %I))', t, t);
   END LOOP;
 END \$\$;
@@ -110,7 +119,7 @@ DO \$\$ DECLARE n bigint; t text; BEGIN
   SELECT (SELECT count(*) FROM compras_cafe_seco) + (SELECT count(*) FROM compras_pasilla)
        + (SELECT count(*) FROM compras_cafe_verde) INTO n;
   IF n <> 0 THEN RAISE EXCEPTION 'La base quedo con % compras: no se cambio nada', n; END IF;
-  FOREACH t IN ARRAY ARRAY['agencias', 'usuarios', 'permisos', 'usuarios_agencias', 'cupos_ness', 'cargas_cupos_ness'] LOOP
+  FOREACH t IN ARRAY string_to_array('$TABLAS', ' ') LOOP
     EXECUTE format('SELECT count(*) FROM (SELECT * FROM conservar.%I EXCEPT SELECT * FROM public.%I) x', t, t) INTO n;
     -- Las filas de prueba borradas a proposito no cuentan como diferencia.
     IF n > (SELECT count(*) FROM regexp_matches('$IDS', ' ' || t || ':[0-9]+', 'g')) THEN
@@ -130,6 +139,10 @@ resumen() {
     UNION ALL SELECT 'compras', ((SELECT count(*) FROM compras_cafe_seco) + (SELECT count(*) FROM compras_pasilla)
       + (SELECT count(*) FROM compras_cafe_verde))::text
     UNION ALL SELECT 'agencias', count(*)::text FROM agencias UNION ALL SELECT 'usuarios', count(*)::text FROM usuarios
+    UNION ALL SELECT 'agencias activas', count(*)::text FROM agencias WHERE activa
+    UNION ALL SELECT 'agencias con prefijo_punto', count(*)::text FROM agencias WHERE prefijo_punto IS NOT NULL
+    UNION ALL SELECT 'codigos_contables_agencia', count(*)::text FROM codigos_contables_agencia
+    UNION ALL SELECT 'cuentas_contabilizado', count(*)::text FROM cuentas_contabilizado
     UNION ALL SELECT 'permisos', count(*)::text FROM permisos
     UNION ALL SELECT 'usuarios_agencias', count(*)::text FROM usuarios_agencias
     UNION ALL SELECT 'cupos_ness', count(*)::text FROM cupos_ness
@@ -149,7 +162,7 @@ ANTES="${1:?Uso: ./limpiar-ensayo.sh <respaldo de antes.dump> [tabla:id ...]}"
 shift
 validar_ids "$@"
 case "$ANTES" in cafeoccidente_[0-9]*_[0-9]*.dump) ;; *) echo "Nombre de respaldo no valido: $ANTES" >&2; exit 1 ;; esac
-printf 'Se borra TODO lo del ensayo y la base vuelve a %s (se conservan usuarios, agencias y NESS).\n' "$ANTES"
+printf 'Se borra TODO lo del ensayo y la base vuelve a %s (se conservan usuarios, agencias, codigos contables, cuentas y NESS).\n' "$ANTES"
 printf 'Escriba LIMPIAR para seguir: '
 read -r respuesta
 [ "$respuesta" = "LIMPIAR" ] || { echo "Cancelado: no se hizo nada."; exit 1; }
@@ -171,7 +184,8 @@ fi
 bd -A -F ' | ' -c "SELECT 'guardadas', (SELECT count(*) FROM conservar.usuarios) AS usuarios,
   (SELECT count(*) FROM conservar.permisos) AS permisos, (SELECT count(*) FROM conservar.usuarios_agencias) AS permitidas,
   (SELECT count(*) FROM conservar.agencias) AS agencias, (SELECT count(*) FROM conservar.cupos_ness) AS ness,
-  (SELECT count(*) FROM conservar.cargas_cupos_ness) AS cargas, (SELECT count(*) FROM conservar.historial_cambios) AS historial"
+  (SELECT count(*) FROM conservar.cargas_cupos_ness) AS cargas, (SELECT count(*) FROM conservar.historial_cambios) AS historial,
+  (SELECT count(*) FROM conservar.codigos_contables_agencia) AS codigos, (SELECT count(*) FROM conservar.cuentas_contabilizado) AS cuentas"
 
 echo "=== 3. Restaurar $ANTES"
 $PARAR_BACKEND
