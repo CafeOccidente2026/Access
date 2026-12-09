@@ -129,12 +129,28 @@ def main():
     java = (Path(os.environ["JAVA_HOME"]) / "bin" / "java").as_posix() if os.environ.get("JAVA_HOME") else "java"
     helpers = {
         "arrancar.sh": f'nohup "{java}" -jar "{jar.as_posix()}" --server.port={PORT} > "{log.as_posix()}" 2>&1 &\n',
-        "parar.sh": f"pid=$(netstat -ano | grep ':{PORT} .*LISTEN' | awk '{{print $5}}' | head -1)\n"
-                    f'[ -n "$pid" ] && taskkill //PID "$pid" //F > /dev/null; true\n',
-        "restaurar.sh": f'docker exec -i {CONTAINER} pg_restore -U {ENV["DB_USER"]} --clean --if-exists'
-                        f' --single-transaction --exit-on-error --no-owner -d {DB} < "{work.as_posix()}/$1"\n',
+        # Por linea de comandos, no por puerto: un backend que aun arranca no escucha todavia.
+        "parar.sh": "powershell -NoProfile -Command \"Get-CimInstance Win32_Process -Filter \\\"Name='java.exe'\\\""
+                    f" | Where-Object {{ \\$_.CommandLine -like '*server.port={PORT}*' }}"
+                    " | ForEach-Object { Stop-Process -Id \\$_.ProcessId -Force }\"\n",
+        # El restaurar.sh del contenedor backup, de verdad, con un rclone falso que toma el respaldo de /tmp/limpieza.
+        "restaurar.sh": f'MSYS_NO_PATHCONV=1 docker exec -i -e PGDATABASE={DB} -e PGUSER={ENV["DB_USER"]} -e PATH=/tmp/limpieza:/usr/bin:/bin'
+                        f' -e SPACES_BUCKET=local {CONTAINER} sh /tmp/limpieza/restaurar.sh "$1"\n',
         "log.sh": f'cat "{log.as_posix()}" 2>/dev/null; true\n',
     }
+    subprocess.run(["docker", "exec", CONTAINER, "sh", "-c", "rm -rf /tmp/limpieza && mkdir /tmp/limpieza"], check=True)
+    fake_rclone = '#!/bin/sh\n[ "$1" = copyto ] && cp "/tmp/limpieza/$(basename "$2")" "$3"\n'
+    subprocess.run(["docker", "exec", "-i", CONTAINER, "sh", "-c",
+                    "cat > /tmp/limpieza/rclone && chmod +x /tmp/limpieza/rclone"], input=fake_rclone.encode(), check=True)
+    subprocess.run(["docker", "cp", str(ROOT / "deploy/digitalocean/respaldo/restaurar.sh"),
+                    f"{CONTAINER}:/tmp/limpieza/restaurar.sh"], check=True)
+    subprocess.run(["docker", "cp", str(antes), f"{CONTAINER}:/tmp/limpieza/{antes.name}"], check=True)
+    # restaurar.sh conserva los dueños del respaldo: en local se crean (sin login) los roles de produccion que falten.
+    owners = subprocess.run(["docker", "exec", CONTAINER, "sh", "-c", f"pg_restore -l /tmp/limpieza/{antes.name}"
+                             " | awk '$1 ~ /;$/ && NF > 6 {print $NF}' | sort -u"], capture_output=True, text=True).stdout
+    for owner in owners.split():
+        psql(f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{owner}') THEN"
+             f" CREATE ROLE \"{owner}\" NOLOGIN; END IF; END $$", "postgres")
     for name, body in helpers.items():
         (work / name).write_text(body, encoding="utf-8", newline="\n")
     helper = lambda name: f"sh {(work / name).as_posix()}"
