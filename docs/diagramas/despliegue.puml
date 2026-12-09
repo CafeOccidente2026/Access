@@ -1,0 +1,56 @@
+@startuml despliegue
+title ApliCompras — Diagrama de despliegue (producción)
+skinparam shadowing false
+skinparam ArrowColor #5B3A1E
+skinparam ActorBorderColor #5B3A1E
+skinparam ActorBackgroundColor #F4EEE7
+skinparam componentBackgroundColor #F4EEE7
+skinparam componentBorderColor #5B3A1E
+skinparam artifactBackgroundColor #FFFFFF
+skinparam artifactBorderColor #5B3A1E
+skinparam cloudBackgroundColor #FFFFFF
+skinparam cloudBorderColor #5B3A1E
+skinparam databaseBackgroundColor #FFFFFF
+skinparam databaseBorderColor #5B3A1E
+skinparam storageBackgroundColor #FFFFFF
+skinparam storageBorderColor #5B3A1E
+skinparam packageBorderColor #5B3A1E
+skinparam TitleFontColor #5B3A1E
+skinparam TitleFontSize 18
+skinparam defaultFontName Arial
+skinparam nodeBackgroundColor #F4EEE7
+skinparam nodeBorderColor #5B3A1E
+node "PC del punto de compra" as PC {
+  artifact "Navegador web" as NAV
+}
+node "PC de administración" as ADM {
+  artifact "SSH (llave) / pgAdmin\n(túnel SSH)" as SSH
+}
+cloud "Cloudflare DNS\ncompras.cafeoccidente.co" as DNS
+node "DigitalOcean — región NYC3" {
+  node "Firewall cafeoccidente-web-fw\n(80/443 todos; 22 solo IP autorizadas)" as FWL {
+    node "Droplet Ubuntu 24.04\ncafeoccidente-web (2 vCPU / 4 GB)" as DR {
+      node "Docker Compose" {
+        component "web\n(Caddy + Angular)" as WEB
+        component "backend\n(Spring Boot, 2 GB)" as BE
+        component "backup\n(pg_dump + rclone)" as BKP
+      }
+    }
+  }
+  database "Managed PostgreSQL 18\ncafeoccidente-db\n(solo acepta al Droplet; SSL verify-full)" as PG
+}
+node "DigitalOcean — región ATL1" {
+  storage "Spaces (privado)\ncafeoccidente-compras-respaldos\n(30 días)" as SPC
+}
+node "GitHub" {
+  artifact "Repositorio CafeOccidente2026/Access\n(rama main; CI + SonarCloud)" as GH
+}
+NAV --> DNS
+DNS --> WEB : HTTPS 443
+WEB --> BE : /api (red interna Docker)
+BE --> PG : red privada VPC, 25060
+BKP --> PG : respaldo diario 23:00
+BKP --> SPC : sube el respaldo
+SSH --> DR : SSH 22 (usuario despliegue)
+DR --> GH : git pull (llave de solo lectura)
+@enduml
