@@ -1,0 +1,78 @@
+@startuml casos-de-uso
+title ApliCompras — Casos de uso principales
+left to right direction
+skinparam shadowing false
+skinparam ArrowColor #5B3A1E
+skinparam ActorBorderColor #5B3A1E
+skinparam ActorBackgroundColor #F4EEE7
+skinparam componentBackgroundColor #F4EEE7
+skinparam componentBorderColor #5B3A1E
+skinparam artifactBackgroundColor #FFFFFF
+skinparam artifactBorderColor #5B3A1E
+skinparam cloudBackgroundColor #FFFFFF
+skinparam cloudBorderColor #5B3A1E
+skinparam databaseBackgroundColor #FFFFFF
+skinparam databaseBorderColor #5B3A1E
+skinparam storageBackgroundColor #FFFFFF
+skinparam storageBorderColor #5B3A1E
+skinparam packageBorderColor #5B3A1E
+skinparam TitleFontColor #5B3A1E
+skinparam TitleFontSize 18
+skinparam defaultFontName Arial
+skinparam actorStyle awesome
+skinparam usecaseBackgroundColor #F4EEE7
+skinparam usecaseBorderColor #5B3A1E
+skinparam rectangleBorderColor #5B3A1E
+actor "Administrador" as A
+actor "Usuario\n(fiel de compra)" as U
+actor "Operaciones" as O
+rectangle "ApliCompras (compras.cafeoccidente.co)" {
+  rectangle "Seguridad y administración" {
+    usecase "Iniciar sesión y elegir\nagencia de trabajo" as UC1
+    usecase "Gestionar usuarios\ny agencias permitidas" as UC2
+    usecase "Conceder permisos temporales" as UC3
+    usecase "Configurar Registro de Control" as UC4
+    usecase "Consultar Acceso a Tablas\ne Historial de cambios" as UC5
+    usecase "Contabilizado\n(ArchPlano y ArchPlanoDS)" as UC17
+  }
+  rectangle "Anuncios" {
+    usecase "Publicar anuncio con factor\n(Aplicar todos / Guardar todos)" as UC6
+    usecase "Publicar anuncio de pasilla" as UC7
+  }
+  rectangle "Compras e inventario" {
+    usecase "Comprar café seco,\npasilla o café verde" as UC8
+    usecase "Simular una compra" as UC9
+    usecase "Compras a futuro y cupos" as UC10
+    usecase "Remisión y remesa" as UC11
+    usecase "Anular o corregir documentos" as UC12
+    usecase "Reportes y consultas" as UC13
+  }
+  rectangle "Suministros y vendedores" {
+    usecase "Caja, cuenta corriente,\ncheques, empaques, caja menor" as UC14
+    usecase "Catalogar terceros\ny consultar vendedores" as UC15
+    usecase "Cargar Cupos NESS (Excel)" as UC16
+  }
+}
+U --> UC1
+U --> UC8
+U --> UC9
+U --> UC10
+U --> UC11
+U --> UC13
+U --> UC14
+U --> UC15
+A --> UC1
+A --> UC2
+A --> UC3
+A --> UC4
+A --> UC5
+A --> UC6
+A --> UC7
+A --> UC9
+A --> UC12
+O --> UC6
+O --> UC7
+A --> UC16
+A --> UC17
+UC12 ..> UC3 : <<requiere permiso\npara el Usuario>>
+@enduml

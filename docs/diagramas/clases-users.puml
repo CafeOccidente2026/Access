@@ -1,0 +1,171 @@
+@startuml clases-users
+title Clases — users
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class AuthController {
+  }
+  class MeController {
+  }
+  class RoleController {
+  }
+  class UserController {
+    securityUtils : SecurityUtils
+  }
+}
+package "dto" {
+  class AgencyOption <<record>> {
+    id : Long
+    name : String
+  }
+  class LoginRequest <<record>> {
+    username : String
+    password : String
+    agencyId : Long
+  }
+  class LoginResponse <<record>> {
+    token : String
+    username : String
+    roleName : String
+    agencyId : Long
+    agencyName : String
+    screens : List<Screen>
+    agencies : List<AgencyOption>
+  }
+  class MeResponse <<record>> {
+    username : String
+    roleName : String
+    agencyId : Long
+    agencyName : String
+    screens : List<Screen>
+  }
+  class RefreshRequest <<record>> {
+    refreshToken : String
+  }
+  class RoleResponse <<record>> {
+    id : Long
+    name : String
+  }
+  class UserResponse <<record>> {
+    id : Long
+    username : String
+    idNumber : String
+    active : boolean
+    roleId : Long
+    roleName : String
+    agencyId : Long
+    agencyName : String
+    firstName : String
+    secondName : String
+    lastName : String
+    secondLastName : String
+    allowedAgencyIds : List<Long>
+    allowedAgencies : String
+  }
+  class WorkingAgencyRequest <<record>> {
+    agencyId : Long
+  }
+}
+package "entity" {
+  class Role {
+    id : Long
+    name : String
+  }
+  class User {
+    id : Long
+    username : String
+    idNumber : String
+    passwordHash : String
+    active : boolean
+    tokenVersion : int
+    agency : Agency
+    lastAgency : Agency
+    allowedAgencies : Set<Agency>
+  }
+}
+package "mapper" {
+  class UserMapper {
+  }
+}
+package "repository" {
+  interface RoleRepository {
+    + findByName(name) : Optional<Role>
+  }
+  class UserActivityRepository {
+    SQL : static final String
+    jdbc : JdbcTemplate
+  }
+  interface UserRepository {
+    + findByUsername(username) : Optional<User>
+    + existsByIdNumber(idNumber) : boolean
+    + existsByIdNumberAndIdNot(idNumber, id) : boolean
+    + existsByUsernameIgnoreCase(username) : boolean
+    + existsByUsernameIgnoreCaseAndIdNot(username, id) : boolean
+  }
+}
+package "service" {
+  interface AuthService {
+    + login(request, ip) : LoginResponse
+  }
+  interface UserService {
+    + list() : List<UserResponse>
+    + create(request) : UserResponse
+    + update(id, request, currentUserId) : UserResponse
+    + unlock(id) : void
+    + delete(id, currentUserId) : void
+  }
+  interface WorkingAgencyService {
+    + me() : MeResponse
+    + choose(agencyId) : MeResponse
+    + logout() : void
+  }
+}
+package "service/impl" {
+  class AuthServiceImpl {
+    authenticationManager : AuthenticationManager
+    jwtService : JwtService
+    throttle : LoginThrottle
+  }
+  class PasswordPolicy {
+    passwordEncoder : PasswordEncoder
+  }
+  class SecurityUserDetailsService {
+    permissionRepository : PermissionRepository
+  }
+  class UserServiceImpl {
+    NO_DATA : static final String
+    agencyRepository : AgencyRepository
+    growerRepository : GrowerRepository
+    passwordEncoder : PasswordEncoder
+    history : ChangeHistoryService
+    loginThrottle : LoginThrottle
+    permissionService : PermissionService
+  }
+  class WorkingAgencyServiceImpl {
+    agencyRepository : AgencyRepository
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+AuthController --> AuthService
+MeController --> WorkingAgencyService
+RoleController --> RoleRepository
+UserController --> UserService
+LoginResponse --> AgencyOption
+User --> Role
+RoleRepository ..> Role
+UserRepository ..> User
+AuthService <|.. AuthServiceImpl
+SecurityUserDetailsService --> UserRepository
+UserService <|.. UserServiceImpl
+UserServiceImpl --> PasswordPolicy
+UserServiceImpl --> RoleRepository
+UserServiceImpl --> UserActivityRepository
+UserServiceImpl --> UserMapper
+UserServiceImpl --> UserRepository
+WorkingAgencyService <|.. WorkingAgencyServiceImpl
+WorkingAgencyServiceImpl --> UserRepository
+@enduml

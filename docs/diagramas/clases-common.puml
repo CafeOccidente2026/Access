@@ -1,0 +1,105 @@
+@startuml clases-common
+title Clases — common
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "config" {
+  class AdminUserSeeder {
+    userRepository : UserRepository
+    roleRepository : RoleRepository
+    agencyRepository : AgencyRepository
+    passwordEncoder : PasswordEncoder
+    adminUsername : String
+    adminPassword : String
+  }
+  class ClockConfig {
+  }
+  class CorsConfig {
+    allowedOrigin : String
+  }
+  class FlywayMigrationListener {
+  }
+  class OpenApiConfig {
+  }
+  class SecurityConfig {
+  }
+}
+package "exception" {
+  class ApiException {
+    status : HttpStatus
+    code : String
+  }
+  class BusinessRuleException {
+  }
+  class GlobalExceptionHandler {
+    TOO_LONG : static final String
+    CONSTRAINT : static final Pattern
+    log : static final Logger
+  }
+  class ResourceNotFoundException {
+  }
+}
+package "persistence" {
+  interface SellerFields {
+    + getFirstName() : String
+    + setFirstName(firstName) : void
+    + getLastName() : String
+    + setLastName(lastName) : void
+    + getAddress() : String
+    + setAddress(address) : void
+  }
+  class SellerFieldsUpperCase {
+  }
+  class UpperCaseConverter {
+    SPANISH : static final Locale
+  }
+}
+package "security" {
+  class AuthorizeBeforeBinding {
+    authorization : PreAuthorizeAuthorizationManager
+  }
+  class CurrentAgencyProvider {
+  }
+  class JwtAuthenticationFilter {
+    userDetailsService : UserDetailsService
+  }
+  class JwtService {
+    MIN_SECRET_LENGTH : static final int
+    TOKEN_VERSION : static final String
+    AGENCY : static final String
+    key : SecretKey
+    expirationMs : long
+  }
+  class LoginThrottle {
+    PURGE_ABOVE : static final int
+    clock : Clock
+    maxFailuresPerIp : int
+    byUser : Map<String, Attempts>
+    byIp : Map<String, Attempts>
+  }
+  class Roles {
+  }
+  class SecurityUser {
+    user : User
+    screens : Set<Screen>
+    sessionAgencyId : Long
+  }
+  class SecurityUtils {
+  }
+}
+package "util" {
+  class DateUtils {
+  }
+  class MoneyValidation {
+  }
+}
+SecurityConfig --> JwtAuthenticationFilter
+ApiException <|-- BusinessRuleException
+ApiException <|-- ResourceNotFoundException
+SellerFieldsUpperCase --> UpperCaseConverter
+AuthorizeBeforeBinding --> CurrentAgencyProvider
+AuthorizeBeforeBinding --> SecurityUtils
+JwtAuthenticationFilter --> JwtService
+@enduml

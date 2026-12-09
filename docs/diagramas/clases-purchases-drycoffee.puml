@@ -1,0 +1,222 @@
+@startuml clases-purchases-drycoffee
+title Clases — purchases-drycoffee
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class DryCoffeePurchaseController {
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+package "dto" {
+  class DryCoffeePurchaseRequest <<record>> {
+    fundId : Long
+    specialType : String
+    idNumber : String
+    address : String
+    cellphone : String
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    totalStoredWeight : BigDecimal
+    defectiveStoredWeight : BigDecimal
+    penalty : BigDecimal
+    freightDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    payment : PurchasePaymentRequest
+    quotaAnnouncementNumber : Integer
+    deliveryKg : BigDecimal
+    futurePurchaseId : Long
+    startedAnnouncementNumber : Integer
+  }
+  class DryCoffeePurchaseResponse <<record>> {
+    id : Long
+    purchaseDate : LocalDate
+    invoiceNumber : Integer
+    agencyId : Long
+    agencyName : String
+    fundId : Long
+    fundCode : String
+    specialType : String
+    productCode : String
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceLoad : BigDecimal
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    cellphone : String
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    netKg : BigDecimal
+    totalStoredWeight : BigDecimal
+    wastePercentage : BigDecimal
+    defectiveStoredWeight : BigDecimal
+    defectivePercentage : BigDecimal
+    healthyStoredWeight : BigDecimal
+    healthyPercentage : BigDecimal
+    healthyUnitPrice : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    bonus : BigDecimal
+    penalty : BigDecimal
+    costs : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholdingExempt : boolean
+    withholding : BigDecimal
+    freightDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    netToPay : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    createdByUserId : Long
+    purchasePoint : String
+    prefix : String
+    dianResolution : String
+    resolutionDate : LocalDate
+    resolutionFrom : Integer
+    resolutionTo : Integer
+    validity : Integer
+    productName : String
+  }
+  class QualityPercentagesResponse <<record>> {
+    wastePercentage : BigDecimal
+    defectivePercentage : BigDecimal
+    healthyStoredWeight : BigDecimal
+    healthyPercentage : BigDecimal
+  }
+  class SpecialInfoResponse <<record>> {
+    productCode : String
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceLoad : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    healthyUnitPrice : BigDecimal
+    bonus : BigDecimal
+    costs : BigDecimal
+  }
+}
+package "entity" {
+  class DryCoffeePurchase {
+    id : Long
+    purchaseDate : LocalDate
+    invoiceNumber : Integer
+    agency : Agency
+    fund : Fund
+    specialType : String
+    productCode : ProductCode
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceLoad : BigDecimal
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    cellphone : String
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    netKg : BigDecimal
+    totalStoredWeight : BigDecimal
+    wastePercentage : BigDecimal
+    defectiveStoredWeight : BigDecimal
+    defectivePercentage : BigDecimal
+    healthyStoredWeight : BigDecimal
+    healthyPercentage : BigDecimal
+    healthyUnitPrice : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    bonus : BigDecimal
+    penalty : BigDecimal
+    costs : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholdingExempt : boolean
+    withholding : BigDecimal
+    freightDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    netToPay : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    createdByUserId : Long
+    createdAt : Instant
+    futurePurchaseId : Long
+    quotaPurchase : boolean
+  }
+}
+package "mapper" {
+  class DryCoffeePurchaseMapper {
+  }
+}
+package "repository" {
+  interface DryCoffeePurchaseRepository {
+  }
+}
+package "service" {
+  class DryCoffeePurchaseCalculation <<record>> {
+    basePriceLoad : BigDecimal
+    netKg : BigDecimal
+    wastePercentage : BigDecimal
+    defectivePercentage : BigDecimal
+    healthyStoredWeight : BigDecimal
+    healthyPercentage : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholding : BigDecimal
+    netToPay : BigDecimal
+  }
+  class DryCoffeePurchaseCalculator {
+    SCALE : static final int
+    HUNDRED : static final BigDecimal
+  }
+  interface DryCoffeePurchaseService {
+    + create(request) : DryCoffeePurchaseResponse
+    + correct(id, request) : DryCoffeePurchaseResponse
+    + previewCorrection(id, request) : DryCoffeePurchaseCalculation
+    + findById(id) : DryCoffeePurchaseResponse
+    + preview(request) : DryCoffeePurchaseCalculation
+    + simulate(request, seller) : DryCoffeePurchaseCalculation
+    + nextInvoiceNumber() : NextInvoiceNumberResponse
+    + specialInfo(agencyId, fundId, specialType, announcementNumber, futurePurchaseId) : SpecialInfoResponse
+    + qualityPercentages(totalStoredWeight, defectiveStoredWeight, fundId, specialType) : QualityPercentagesResponse
+  }
+}
+package "service/impl" {
+  class DryCoffeePurchaseServiceImpl {
+    productCodeResolver : ProductCodeResolver
+    announcementService : AnnouncementService
+    controlRecordService : ControlRecordService
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+    growerService : GrowerService
+    purchaseContextService : PurchaseContextService
+    invoiceConsecutiveService : InvoiceConsecutiveService
+    inventoryMovementService : InventoryMovementService
+    purchasePaymentService : PurchasePaymentService
+    announcementQuotaService : AnnouncementQuotaService
+    futurePurchaseService : FuturePurchaseService
+    purchaseCorrectionService : PurchaseCorrectionService
+    clock : Clock
+  }
+}
+DryCoffeePurchaseController --> DryCoffeePurchaseService
+DryCoffeePurchaseRepository ..> DryCoffeePurchase
+DryCoffeePurchaseService <|.. DryCoffeePurchaseServiceImpl
+DryCoffeePurchaseServiceImpl --> DryCoffeePurchaseCalculator
+DryCoffeePurchaseServiceImpl --> DryCoffeePurchaseMapper
+DryCoffeePurchaseServiceImpl --> DryCoffeePurchaseRepository
+@enduml

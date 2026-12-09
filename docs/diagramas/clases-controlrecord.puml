@@ -1,0 +1,172 @@
+@startuml clases-controlrecord
+title Clases — controlrecord
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class ControlRecordController {
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+package "dto" {
+  class ControlRecordRequest <<record>> {
+    controlNumber : Integer
+    baseFactor : BigDecimal
+    baseWithholding : BigDecimal
+    baseLoad : Integer
+    withholdingPercentage : BigDecimal
+    baseHusk : BigDecimal
+    avgHuskPercentage : BigDecimal
+    prefix : String
+    costs : BigDecimal
+    sampleSize : BigDecimal
+    excelsoKg : Integer
+    greenCoffeePercentage : BigDecimal
+    associatePercentage : BigDecimal
+    nonAssociateDiscount : BigDecimal
+    trustedId : String
+    dianResolution : String
+    resolutionDate : LocalDate
+    resolutionFrom : Integer
+    resolutionTo : Integer
+    validity : Integer
+    specialtyThreshold : BigDecimal
+    greenTotalStoredWeight : BigDecimal
+    greenTotalHuskWeight : BigDecimal
+    greenHealthyStoredWeight : BigDecimal
+    greenHealthyUnitPrice : BigDecimal
+    greenDefectiveUnitPrice : BigDecimal
+  }
+  class ControlRecordResponse <<record>> {
+    id : Long
+    agencyId : Long
+    agencyName : String
+    active : boolean
+    controlNumber : Integer
+    baseFactor : BigDecimal
+    baseWithholding : BigDecimal
+    baseLoad : Integer
+    withholdingPercentage : BigDecimal
+    baseHusk : BigDecimal
+    avgHuskPercentage : BigDecimal
+    purchasePoint : String
+    prefix : String
+    costs : BigDecimal
+    sampleSize : BigDecimal
+    excelsoKg : Integer
+    greenCoffeePercentage : BigDecimal
+    associatePercentage : BigDecimal
+    nonAssociateDiscount : BigDecimal
+    trustedId : String
+    dianResolution : String
+    resolutionDate : LocalDate
+    resolutionFrom : Integer
+    resolutionTo : Integer
+    validity : Integer
+    specialtyThreshold : BigDecimal
+    greenTotalStoredWeight : BigDecimal
+    greenTotalHuskWeight : BigDecimal
+    greenHealthyStoredWeight : BigDecimal
+    greenHealthyUnitPrice : BigDecimal
+    greenDefectiveUnitPrice : BigDecimal
+  }
+  class ControlRecordStampResponse <<record>> {
+    stamp : String
+  }
+  class GreenCoffeeAppliedResponse <<record>> {
+    agencies : int
+  }
+  class GreenCoffeeValuesRequest <<record>> {
+    greenTotalStoredWeight : BigDecimal
+    greenTotalHuskWeight : BigDecimal
+    greenHealthyStoredWeight : BigDecimal
+    greenHealthyUnitPrice : BigDecimal
+    greenDefectiveUnitPrice : BigDecimal
+  }
+  class ResolutionAlertResponse <<record>> {
+    agencyName : String
+    expirationDate : LocalDate
+    daysLeft : long
+  }
+}
+package "entity" {
+  class ControlRecord {
+    id : Long
+    agency : Agency
+    active : boolean
+    controlNumber : Integer
+    excelsoKg : Integer
+    baseWithholding : BigDecimal
+    baseLoad : Integer
+    withholdingPercentage : BigDecimal
+    baseHusk : BigDecimal
+    avgHuskPercentage : BigDecimal
+    purchasePoint : String
+    prefix : String
+    costs : BigDecimal
+    sampleSize : BigDecimal
+    greenCoffeePercentage : BigDecimal
+    baseFactor : BigDecimal
+    associatePercentage : BigDecimal
+    nonAssociateDiscount : BigDecimal
+    trustedId : String
+    dianResolution : String
+    resolutionDate : LocalDate
+    resolutionFrom : Integer
+    resolutionTo : Integer
+    validity : Integer
+    specialtyThreshold : BigDecimal
+    greenTotalStoredWeight : BigDecimal
+    greenTotalHuskWeight : BigDecimal
+    greenHealthyStoredWeight : BigDecimal
+    greenHealthyUnitPrice : BigDecimal
+    greenDefectiveUnitPrice : BigDecimal
+  }
+}
+package "mapper" {
+  class ControlRecordMapper {
+  }
+}
+package "repository" {
+  interface ControlRecordRepository {
+    + findByAgencyIdAndActiveTrue(agencyId) : Optional<ControlRecord>
+    + existsByAgencyIdAndActiveTrue(agencyId) : boolean
+    + findByActiveTrue() : List<ControlRecord>
+  }
+}
+package "service" {
+  interface ControlRecordService {
+    + getActive(agencyId) : ControlRecord
+    + list() : List<ControlRecordResponse>
+    + getByAgency(agencyId) : ControlRecordResponse
+    + stamp(agencyId) : ControlRecordStampResponse
+    + resolutionAlerts(agencyId) : List<ResolutionAlertResponse>
+    + create(agencyId, request) : ControlRecordResponse
+    + update(agencyId, request) : ControlRecordResponse
+    + applyGreenCoffeeToAll(request) : GreenCoffeeAppliedResponse
+  }
+  class DianResolutionRule {
+    DATE : static final DateTimeFormatter
+  }
+  class WithholdingPercentageRule {
+  }
+}
+package "service/impl" {
+  class ControlRecordServiceImpl {
+    agencyRepository : AgencyRepository
+    history : ChangeHistoryService
+    securityUtils : SecurityUtils
+    clock : Clock
+  }
+}
+ControlRecordController --> ControlRecordService
+ControlRecordRepository ..> ControlRecord
+ControlRecordService <|.. ControlRecordServiceImpl
+ControlRecordServiceImpl --> ControlRecord
+ControlRecordServiceImpl --> ControlRecordMapper
+ControlRecordServiceImpl --> ControlRecordRepository
+ControlRecordServiceImpl --> ControlRecordRequest
+@enduml

@@ -1,0 +1,228 @@
+@startuml clases-accounting
+title Clases — accounting
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class AccountingController {
+  }
+}
+package "dto" {
+  class AccountingAccountResponse <<record>> {
+    id : Long
+    file : String
+    type : String
+    sequence : int
+    concept : String
+    description : String
+    account : String
+    debitCredit : String
+    paymentForm : String
+    idNumberSource : String
+    costCenterSource : String
+    withProduct : boolean
+  }
+  class AccountingBatchResponse <<record>> {
+    id : Long
+    createdAt : Instant
+    createdBy : String
+    purchases : int
+    planoLines : int
+    dsLines : int
+  }
+  enum AccountingFile {
+    sheetName : String
+  }
+  class AccountingGenerateResponse <<record>> {
+    batch : AccountingBatchResponse
+    warning : String
+  }
+  class AccountingLine <<record>> {
+    sequence : int
+    agency : String
+    date : LocalDate
+    productCode : String
+    productLine : Integer
+    productGroup : Integer
+    product : Integer
+    invoiceNumber : int
+    specialType : String
+    idNumber : String
+    netKg : BigDecimal
+    value : BigDecimal
+    base : BigDecimal
+    costCenter : Integer
+    subCostCenter : Integer
+    description : String
+    sellerCode : Integer
+    cityCode : Integer
+    warehouseCode : Integer
+    account : String
+    debitCredit : String
+    voucherType : String
+    voucherCode : Integer
+    paymentForm : String
+  }
+  class AccountingPurchase <<record>> {
+    agencyId : Long
+    purchaseDate : LocalDate
+    invoiceNumber : int
+    fundCode : String
+    green : boolean
+    productCode : String
+    specialType : String
+    sellerIdNumber : String
+    registrarIdNumber : String
+    cityCode : String
+    netKg : BigDecimal
+    inventoryValue : BigDecimal
+    memberContribution : BigDecimal
+    coopDiscount : BigDecimal
+    withholding : BigDecimal
+    financialDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    netPayable : BigDecimal
+    withholdingPercentage : BigDecimal
+  }
+  class AccountingSummaryRow <<record>> {
+    agencyId : Long
+    agencyName : String
+    fundCode : String
+    accountedCount : long
+    accountedValue : BigDecimal
+    pendingCount : long
+    pendingValue : BigDecimal
+  }
+  class AgencyAccountingCodeResponse <<record>> {
+    agencyId : Long
+    agencyName : String
+    fileAgencyName : String
+    costCenter : Integer
+    subCostCenter : Integer
+    sellerCode : Integer
+    cityCode : Integer
+    warehouseCode : Integer
+    voucherType : String
+    voucherCode : Integer
+    supportVoucherCode : Integer
+    sequenceSixAccount : String
+    sequenceSixDescription : String
+    complete : boolean
+  }
+  class PendingPurchase <<record>> {
+    table : String
+    id : Long
+    annulled : boolean
+    registrarUsername : String
+    agencyName : String
+    purchase : AccountingPurchase
+  }
+}
+package "entity" {
+  class AccountingAccount {
+    id : Long
+    file : String
+    type : String
+    sequence : Short
+    concept : String
+    description : String
+    account : String
+    debitCredit : String
+    paymentForm : String
+    idNumberSource : String
+    costCenterSource : String
+    withProduct : boolean
+  }
+  class AccountingBatch {
+    id : Long
+    createdAt : Instant
+    createdByUserId : Long
+    purchases : int
+    planoLines : int
+    dsLines : int
+    file : byte[]
+  }
+  class AgencyAccountingCode {
+    agencyId : Long
+    fileAgencyName : String
+    costCenter : Integer
+    subCostCenter : Integer
+    sellerCode : Integer
+    cityCode : Integer
+    warehouseCode : Integer
+    voucherType : String
+    voucherCode : Integer
+    supportVoucherCode : Integer
+    sequenceSixAccount : String
+    sequenceSixDescription : String
+  }
+}
+package "mapper" {
+  class AccountingMapper {
+  }
+}
+package "repository" {
+  interface AccountingAccountRepository {
+    + findAllByOrderByFileDescTypeAscSequenceAsc() : List<AccountingAccount>
+  }
+  interface AccountingBatchRepository {
+    + findLatest() : List<AccountingBatchResponse>
+  }
+  class AccountingPurchaseRepository {
+    PENDING_COLUMNS : static final String
+    PENDING_JOINS : static final String
+    PENDING : static final Map<String, String>
+    MARK : static final Map<String, String>
+    GREEN_TABLE : static final String
+    TABLES : static final List<String>
+    SUMMARY : static final String
+    jdbc : NamedParameterJdbcTemplate
+  }
+  interface AgencyAccountingCodeRepository {
+  }
+}
+package "service" {
+  enum AccountingConcept {
+  }
+  class AccountingLinesBuilder {
+  }
+  class AccountingMissingData {
+  }
+  interface AccountingService {
+    + summary() : List<AccountingSummaryRow>
+    + generate() : AccountingGenerateResponse
+    + batches() : List<AccountingBatchResponse>
+    + file(batchId) : byte[]
+    + accounts() : List<AccountingAccountResponse>
+    + updateAccount(id, request) : AccountingAccountResponse
+    + agencyCodes() : List<AgencyAccountingCodeResponse>
+    + updateAgencyCode(agencyId, request) : AgencyAccountingCodeResponse
+  }
+  class AccountingWorkbookWriter {
+    DS_EXTRA : static final List<String>
+    KILOS_FORMAT : static final String
+  }
+}
+package "service/impl" {
+  class AccountingServiceImpl {
+    agencies : AgencyRepository
+    securityUtils : SecurityUtils
+    history : ChangeHistoryService
+  }
+}
+AccountingController --> AccountingService
+AccountingGenerateResponse --> AccountingBatchResponse
+PendingPurchase --> AccountingPurchase
+AccountingAccountRepository ..> AccountingAccount
+AccountingBatchRepository ..> AccountingBatch
+AgencyAccountingCodeRepository ..> AgencyAccountingCode
+AccountingConcept --> AccountingPurchase
+AccountingLinesBuilder --> AccountingLine
+AccountingService <|.. AccountingServiceImpl
+AccountingServiceImpl --> AccountingAccountRepository
+AccountingServiceImpl --> AccountingBatchRepository
+AccountingServiceImpl --> AccountingPurchaseRepository
+AccountingServiceImpl --> AgencyAccountingCodeRepository
+@enduml

@@ -1,0 +1,195 @@
+@startuml clases-supplies
+title Clases — supplies
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class SuppliesEntryController {
+  }
+  class SuppliesReportController {
+    currentAgencyProvider : CurrentAgencyProvider
+    clock : Clock
+  }
+}
+package "dto" {
+  class EntryResponse <<record>> {
+    id : Long
+    transactionId : String
+    agencyName : String
+    entryDate : LocalDate
+    idNumber : String
+    firstNames : String
+    lastNames : String
+  }
+  class NextTransactionIdResponse <<record>> {
+    transactionId : String
+  }
+  class SuppliesReportRow <<record>> {
+    agencyName : String
+    transactionId : String
+    fundCode : String
+    date : LocalDate
+    idNumber : String
+    firstNames : String
+    lastNames : String
+    detail : String
+    inflow : BigDecimal
+    outflow : BigDecimal
+    balance : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    card : BigDecimal
+  }
+}
+package "entity" {
+  class CashEntry {
+  }
+  class CheckRelationMark {
+    source : String
+    sourceId : Long
+  }
+  class LedgerEntry {
+    id : Long
+    transactionId : String
+    agency : Agency
+    fund : Fund
+    entryDate : LocalDate
+    idNumber : String
+    detail : String
+    inflow : BigDecimal
+    outflow : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    createdAt : Instant
+  }
+  class PackagingEntry {
+    id : Long
+    transactionId : String
+    agency : Agency
+    packagingType : String
+    entryDate : LocalDate
+    idNumber : String
+    detail : String
+    inflow : int
+    outflow : int
+    createdAt : Instant
+  }
+  class PettyCashEntry {
+  }
+  class SupplyEntry {
+  }
+}
+package "mapper" {
+  class SuppliesMapper {
+  }
+}
+package "repository" {
+  interface CashEntryRepository {
+  }
+  interface CheckRelationMarkRepository {
+  }
+  class GrowerName <<record>> {
+    idNumber : String
+    firstNames : String
+    lastNames : String
+  }
+  interface PackagingEntryRepository {
+  }
+  interface PettyCashEntryRepository {
+  }
+  class PurchasePayment <<record>> {
+    module : String
+    id : Long
+    invoiceNumber : Integer
+    agencyId : Long
+    agencyName : String
+    fundCode : String
+    purchaseDate : LocalDate
+    idNumber : String
+    netToPay : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    createdAt : Instant
+  }
+  class SuppliesReadRepository {
+    PURCHASE_TABLES : static final Map<String, String>
+    jdbc : NamedParameterJdbcTemplate
+  }
+  interface SupplyEntryRepository {
+  }
+  class TransactionIdRepository {
+    jdbc : NamedParameterJdbcTemplate
+  }
+}
+package "service" {
+  interface SuppliesEntryService {
+    + nextTransactionId(screen, value) : String
+    + createCashSupply(request) : EntryResponse
+    + createCashAdjustment(request) : EntryResponse
+    + createPettyCashSupply(request) : EntryResponse
+    + createPettyCashExpense(request) : EntryResponse
+    + createSupply(request) : EntryResponse
+    + createIssuedCheck(request) : EntryResponse
+    + createPackagingEntry(request) : EntryResponse
+    + createPackagingLoan(request) : EntryResponse
+  }
+  interface SuppliesReportService {
+    + cashMovement(agencyId, fundCode, today) : List<SuppliesReportRow>
+    + cardPayments(agencyId, fundCode, today) : List<SuppliesReportRow>
+    + pettyCashMovement(agencyId, today) : List<SuppliesReportRow>
+    + supplies(agencyId, fundCode, today) : List<SuppliesReportRow>
+    + packaging(agencyId, packagingType, today) : List<SuppliesReportRow>
+    + checkRelation(agencyId, from, to, today) : List<SuppliesReportRow>
+    + paymentMethods(agencyId, from, to, method) : List<SuppliesReportRow>
+  }
+  enum TransactionCode {
+    screen : String
+    value : String
+    code : String
+  }
+}
+package "service/impl" {
+  class SuppliesEntryServiceImpl {
+    FUNDS : static final Set<String>
+    CASH_SUPPLY_METHODS : static final Set<String>
+    PACKAGING_TYPES : static final Set<String>
+    PETTY_CASH_FUND : static final String
+    CHECK_DIGITS : static final Pattern
+    agencyRepository : AgencyRepository
+    fundRepository : FundRepository
+    currentAgencyProvider : CurrentAgencyProvider
+    controlRecordService : ControlRecordService
+    clock : Clock
+  }
+  class SuppliesReportServiceImpl {
+    BY_DATE : static final Comparator<Line>
+  }
+}
+SuppliesEntryController --> SuppliesEntryService
+SuppliesReportController --> SuppliesReportService
+LedgerEntry <|-- CashEntry
+LedgerEntry <|-- PettyCashEntry
+LedgerEntry <|-- SupplyEntry
+CashEntryRepository ..> CashEntry
+CheckRelationMarkRepository ..> CheckRelationMark
+PackagingEntryRepository ..> PackagingEntry
+PettyCashEntryRepository ..> PettyCashEntry
+SupplyEntryRepository ..> SupplyEntry
+SuppliesEntryService <|.. SuppliesEntryServiceImpl
+SuppliesEntryServiceImpl --> CashEntryRepository
+SuppliesEntryServiceImpl --> PackagingEntryRepository
+SuppliesEntryServiceImpl --> PettyCashEntryRepository
+SuppliesEntryServiceImpl --> SuppliesMapper
+SuppliesEntryServiceImpl --> SuppliesReadRepository
+SuppliesEntryServiceImpl --> SupplyEntryRepository
+SuppliesEntryServiceImpl --> TransactionIdRepository
+SuppliesReportService <|.. SuppliesReportServiceImpl
+SuppliesReportServiceImpl --> CashEntryRepository
+SuppliesReportServiceImpl --> CheckRelationMarkRepository
+SuppliesReportServiceImpl --> PackagingEntryRepository
+SuppliesReportServiceImpl --> PettyCashEntryRepository
+SuppliesReportServiceImpl --> SuppliesReadRepository
+SuppliesReportServiceImpl --> SupplyEntryRepository
+@enduml

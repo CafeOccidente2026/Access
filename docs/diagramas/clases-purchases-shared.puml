@@ -1,0 +1,323 @@
+@startuml clases-purchases-shared
+title Clases — purchases-shared
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class AgencyController {
+  }
+  class FundController {
+  }
+  class GrowerController {
+  }
+}
+package "dto" {
+  class AgencyPointPrefixRequest <<record>> {
+    pointPrefix : String
+  }
+  class AgencyResponse <<record>> {
+    id : Long
+    name : String
+    hasControlRecord : boolean
+    suggestedPrefix : String
+    pointPrefix : String
+  }
+  class ConductorResponse <<record>> {
+    idNumber : String
+    firstName : String
+    lastName : String
+    agencyName : String
+    address : String
+    affiliationDate : LocalDate
+    updatedAt : Instant
+    transportCompany : String
+    vehiclePlate : String
+  }
+  class ConductorUpdateRequest <<record>> {
+    transportCompany : String
+    vehiclePlate : String
+  }
+  class DailyGrowerTotals <<record>> {
+    grossValue : BigDecimal
+    withholding : BigDecimal
+  }
+  class FundResponse <<record>> {
+    id : Long
+    code : String
+    name : String
+  }
+  class GrowerCreateRequest <<record>> {
+    idNumber : String
+    firstName : String
+    secondName : String
+    lastName : String
+    secondLastName : String
+    transportCompany : String
+    vehiclePlate : String
+    address : String
+  }
+  class GrowerProgramResponse <<record>> {
+    programa : String
+    cupo : String
+    cedula : String
+    nombres : String
+  }
+  class GrowerResponse <<record>> {
+    id : Long
+    idNumber : String
+    firstName : String
+    secondName : String
+    lastName : String
+    secondLastName : String
+    address : String
+    phone : String
+    growerType : String
+    active : boolean
+    deceased : boolean
+    withdrawn : boolean
+    transportCompany : String
+    vehiclePlate : String
+  }
+  class NextInvoiceNumberResponse <<record>> {
+    invoiceNumber : Integer
+    prefix : String
+    warning : String
+  }
+  class PurchaseContext <<record>> {
+    agency : Agency
+    fund : Fund
+    productCode : ProductCode
+    announcement : AnnouncementResponse
+    controlRecord : ControlRecord
+    seller : PurchaseSeller
+    dailyTotals : DailyGrowerTotals
+  }
+  class PurchasePaymentRequest <<record>> {
+    cashAmount : BigDecimal
+    checkAmount : BigDecimal
+    transferAmount : BigDecimal
+    cardAmount : BigDecimal
+    checkNumber : String
+  }
+  class PurchaseSeller <<record>> {
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    cellphone : String
+    association : boolean
+  }
+}
+package "entity" {
+  class Agency {
+    id : Long
+    name : String
+    accessAgencyValue : String
+    active : boolean
+    pointPrefix : String
+  }
+  class Fund {
+    id : Long
+    code : String
+    name : String
+    active : boolean
+  }
+  class Grower {
+    id : Long
+    idNumber : String
+    firstName : String
+    secondName : String
+    lastName : String
+    secondLastName : String
+    birthDate : LocalDate
+    address : String
+    phone : String
+    affiliationDate : LocalDate
+    growerType : String
+    active : boolean
+    deceased : boolean
+    withdrawn : boolean
+    transportCompany : String
+    vehiclePlate : String
+    updatedAt : Instant
+    sex : String
+    isAssociation : Boolean
+    accepted : Boolean
+    eligible : Boolean
+    maritalStatus : String
+    birthPlace : String
+    coffeeIdCard : String
+    actNumber : String
+    observation : String
+    cityCode : String
+    postalCode : String
+    email : String
+    registryNumber : Integer
+    exported : Boolean
+    isNew : Boolean
+    country : String
+    businessName : String
+    classification : String
+  }
+  class LegacyNessProgram {
+    id : Integer
+    cedula : String
+    nombres : String
+    programa : String
+    cupo : String
+  }
+  class ProductCode {
+    id : Long
+    specialType : String
+    code : String
+    name : String
+    appliesSpecialtyThreshold : boolean
+  }
+}
+package "repository" {
+  interface AgencyRepository {
+    + findByActiveTrue() : List<Agency>
+    + existsByNameIgnoreCase(name) : boolean
+  }
+  interface FundRepository {
+    + findByActiveTrue() : List<Fund>
+    + findByCode(code) : Optional<Fund>
+  }
+  class GrowerDailyTotalsRepository {
+    jdbc : NamedParameterJdbcTemplate
+  }
+  interface GrowerRepository {
+    + findByIdNumber(idNumber) : Optional<Grower>
+    + findByIdNumberIn(idNumbers) : List<Grower>
+    + countByIdLessThan(id) : long
+  }
+  class InvoiceConsecutiveRepository {
+    jdbc : NamedParameterJdbcTemplate
+  }
+  interface LegacyNessProgramRepository {
+  }
+  interface ProductCodeRepository {
+    + findBySpecialTypeAndFundId(specialType, fundId) : Optional<ProductCode>
+    + findAllByOrderByCodeAsc() : List<ProductCode>
+    + findByFundIdOrderByCodeAsc(fundId) : List<ProductCode>
+  }
+}
+package "service" {
+  interface AgencyService {
+    + list() : List<AgencyResponse>
+    + create(request) : AgencyResponse
+    + updatePointPrefix(id, request) : AgencyResponse
+  }
+  interface GrowerService {
+    + findByIdNumber(idNumber) : GrowerResponse
+    + createConductor(request) : GrowerResponse
+    + searchConductors(idNumberPrefix) : List<ConductorResponse>
+    + findConductor(idNumber) : ConductorResponse
+    + updateConductor(idNumber, request) : ConductorResponse
+    + findProgram(idNumber, specialType) : Optional<GrowerProgramResponse>
+    + checkQuota(idNumber, specialType, netKg) : void
+    + requireProgramMembership(idNumber, specialType) : void
+    + requireProgramToInvoice(idNumber, specialType) : void
+    + isAssociation(idNumber) : boolean
+  }
+  interface InvoiceConsecutiveService {
+    + next(agencyId, controlRecord) : NextInvoiceNumberResponse
+    + take(agencyId, controlRecord) : int
+  }
+  class NessPrograms {
+  }
+  class NetWeightRule {
+  }
+  class PenaltyRule {
+  }
+  interface ProductCodeResolver {
+    + resolve(specialType, fundId) : ProductCode
+  }
+  interface PurchaseContextService {
+    + forPreview(fundId, specialType, announcement, idNumber, address, cellphone) : PurchaseContext
+    + forSave(fundId, specialType, announcement, idNumber, address, cellphone) : PurchaseContext
+    + forSimulation(fundId, specialType, seller) : PurchaseContext
+  }
+  interface PurchasePaymentService {
+    + validate(payment, netToPay) : ResolvedPayment
+    + record(source, purchaseId, invoiceNumber, payment, context) : void
+  }
+  interface PurchaseSellerService {
+    + resolve(idNumber, typedAddress, typedCellphone) : PurchaseSeller
+    + resolveAndComplete(idNumber, typedAddress, typedCellphone) : PurchaseSeller
+    + forSimulation(idNumber) : PurchaseSeller
+  }
+  class SpecialtyThresholdRule {
+  }
+}
+package "service/impl" {
+  class AgencyServiceImpl {
+    SELECT : static final String
+    ANNOUNCEMENT_SET : static final String
+    ANNOUNCEMENT_UPDATES : static final List<String>
+    jdbc : NamedParameterJdbcTemplate
+    history : ChangeHistoryService
+  }
+  class GrowerServiceImpl {
+    SPECIAL_TO_PROGRAMA : static final Map<String, String>
+    currentAgencyProvider : CurrentAgencyProvider
+    clock : Clock
+    CONDUCTOR_SEARCH_MIN_DIGITS : static final int
+    CONDUCTOR_SEARCH_LIMIT : static final int
+  }
+  class InvoiceConsecutiveServiceImpl {
+    clock : Clock
+  }
+  class ProductCodeResolverImpl {
+  }
+  class PurchaseContextServiceImpl {
+    currentAgencyProvider : CurrentAgencyProvider
+    announcementService : AnnouncementService
+    controlRecordService : ControlRecordService
+    clock : Clock
+  }
+  class PurchasePaymentServiceImpl {
+    jdbc : JdbcTemplate
+  }
+  class PurchaseSellerServiceImpl {
+    history : ChangeHistoryService
+  }
+}
+AgencyController --> AgencyService
+FundController --> FundRepository
+GrowerController --> GrowerService
+PurchaseContext --> Agency
+PurchaseContext --> DailyGrowerTotals
+PurchaseContext --> Fund
+PurchaseContext --> ProductCode
+PurchaseContext --> PurchaseSeller
+Grower --> Agency
+ProductCode --> Fund
+AgencyRepository ..> Agency
+FundRepository ..> Fund
+GrowerRepository ..> Grower
+LegacyNessProgramRepository ..> LegacyNessProgram
+ProductCodeRepository ..> ProductCode
+AgencyService <|.. AgencyServiceImpl
+AgencyServiceImpl --> AgencyRepository
+GrowerService <|.. GrowerServiceImpl
+GrowerServiceImpl --> AgencyRepository
+GrowerServiceImpl --> GrowerRepository
+GrowerServiceImpl --> LegacyNessProgramRepository
+InvoiceConsecutiveService <|.. InvoiceConsecutiveServiceImpl
+InvoiceConsecutiveServiceImpl --> InvoiceConsecutiveRepository
+ProductCodeResolver <|.. ProductCodeResolverImpl
+ProductCodeResolverImpl --> ProductCodeRepository
+PurchaseContextService <|.. PurchaseContextServiceImpl
+PurchaseContextServiceImpl --> AgencyRepository
+PurchaseContextServiceImpl --> FundRepository
+PurchaseContextServiceImpl --> GrowerDailyTotalsRepository
+PurchaseContextServiceImpl --> ProductCodeResolver
+PurchaseContextServiceImpl --> PurchaseSellerService
+PurchasePaymentService <|.. PurchasePaymentServiceImpl
+PurchaseSellerService <|.. PurchaseSellerServiceImpl
+PurchaseSellerServiceImpl --> GrowerRepository
+@enduml

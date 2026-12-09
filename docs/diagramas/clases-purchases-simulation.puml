@@ -1,0 +1,46 @@
+@startuml clases-purchases-simulation
+title Clases — purchases-simulation
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class PurchaseSimulationController {
+  }
+}
+package "dto" {
+  class PurchaseSimulationRequest <<record>> {
+    kind : PurchaseKind
+    idNumber : String
+    sellerKind : SellerKind
+    dryCoffee : DryCoffeePurchaseRequest
+    husk : HuskPurchaseRequest
+    greenCoffee : GreenCoffeePurchaseRequest
+  }
+  class PurchaseSimulationResponse <<record>> {
+    kind : PurchaseKind
+    sellerName : String
+    dryCoffee : DryCoffeePurchaseCalculation
+    husk : HuskPurchaseCalculation
+    greenCoffee : GreenCoffeePurchaseCalculation
+  }
+}
+package "service" {
+  interface PurchaseSimulationService {
+    + simulate(request) : PurchaseSimulationResponse
+  }
+}
+package "service/impl" {
+  class PurchaseSimulationServiceImpl {
+    NOT_REQUIRED : static final Set<String>
+    dryCoffee : DryCoffeePurchaseService
+    husk : HuskPurchaseService
+    greenCoffee : GreenCoffeePurchaseService
+    sellers : PurchaseSellerService
+    validator : Validator
+  }
+}
+PurchaseSimulationController --> PurchaseSimulationService
+PurchaseSimulationService <|.. PurchaseSimulationServiceImpl
+@enduml

@@ -1,0 +1,76 @@
+@startuml clases-annulmentlog
+title Clases — annulmentlog
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class AnnulmentLogController {
+    MAX_PAGE_SIZE : static final int
+  }
+}
+package "dto" {
+  class AnnulmentLogEntry <<record>> {
+    id : Long
+    origin : String
+    documentType : String
+    documentNumber : String
+    agencyName : String
+    documentId : Long
+    annulledAt : OffsetDateTime
+    purchaseDate : LocalDate
+    username : String
+    reason : String
+    values : Map<String, String>
+    note : String
+  }
+  class AnnulmentLogFilter <<record>> {
+    agencyId : Long
+    documentType : String
+    userId : Long
+    from : LocalDate
+    to : LocalDate
+    includeAccess : boolean
+    page : int
+    size : int
+  }
+  class AnnulmentLogPage <<record>> {
+    items : List<AnnulmentLogEntry>
+    total : long
+  }
+}
+package "repository" {
+  class AnnulmentLogRepository {
+    VALUES : static final TypeReference<Map<String, String>>
+    PURCHASE_TYPES : static final Map<AnnulmentModule, String>
+    SNAPSHOT_COLUMNS : static final String
+    SNAPSHOT_JOIN : static final String
+    PURCHASE_SNAPSHOT : static final Map<AnnulmentModule, String>
+    COLOMBIAN_DAY : static final String
+    WHERE : static final String
+    PURCHASE_DATE : static final String
+    PURCHASE_JOINS : static final String
+    jdbc : NamedParameterJdbcTemplate
+    json : JsonMapper
+  }
+}
+package "service" {
+  interface AnnulmentLogService {
+    + recordPurchase(module, purchaseId, reason) : void
+    + recordRemission(remissionId, reason) : void
+    + search(filter) : AnnulmentLogPage
+  }
+  class AnnulmentReason {
+  }
+}
+package "service/impl" {
+  class AnnulmentLogServiceImpl {
+    securityUtils : SecurityUtils
+  }
+}
+AnnulmentLogController --> AnnulmentLogService
+AnnulmentLogPage --> AnnulmentLogEntry
+AnnulmentLogService <|.. AnnulmentLogServiceImpl
+AnnulmentLogServiceImpl --> AnnulmentLogRepository
+@enduml
