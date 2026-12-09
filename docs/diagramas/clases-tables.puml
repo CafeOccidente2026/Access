@@ -1,0 +1,68 @@
+@startuml clases-tables
+title Clases — tables
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class TableAccessController {
+  }
+}
+package "dto" {
+  class TableInfo <<record>> {
+    name : String
+    byAgency : boolean
+    primaryKey : String
+    columns : List<ColumnInfo>
+  }
+  class TablePage <<record>> {
+    columns : List<String>
+    rows : List<List<String>>
+    total : long
+  }
+  class TableQuery <<record>> {
+    agencyId : Long
+    offset : int
+    limit : int
+    sort : String
+    ascending : boolean
+    search : String
+    filters : List<Filter>
+  }
+}
+package "repository" {
+  class TableAccessRepository {
+    TIMEOUT : static final String
+    jdbc : NamedParameterJdbcTemplate
+  }
+  class TableCatalog {
+    HIDDEN_TABLES : static final Set<String>
+    HIDDEN_COLUMNS : static final Set<String>
+    NUMBERS : static final Set<String>
+    jdbc : JdbcTemplate
+  }
+}
+package "service" {
+  interface TableAccessService {
+    + tables() : List<TableInfo>
+    + rows(table, params) : TablePage
+  }
+}
+package "service/impl" {
+  class TableAccessServiceImpl {
+    ADMIN_ONLY : static final Set<String>
+    FILTER : static final String
+    QUERY_CANCELED : static final String
+    FROM : static final String
+    TO : static final String
+    currentAgencyProvider : CurrentAgencyProvider
+    securityUtils : SecurityUtils
+  }
+}
+TableAccessController --> TableAccessService
+TableCatalog --> TableInfo
+TableAccessService <|.. TableAccessServiceImpl
+TableAccessServiceImpl --> TableAccessRepository
+TableAccessServiceImpl --> TableCatalog
+@enduml

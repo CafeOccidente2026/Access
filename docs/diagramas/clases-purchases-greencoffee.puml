@@ -1,0 +1,219 @@
+@startuml clases-purchases-greencoffee
+title Clases — purchases-greencoffee
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class GreenCoffeePurchaseController {
+  }
+}
+package "dto" {
+  class AnnouncementInfoResponse <<record>> {
+    fundId : Long
+    productCode : String
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceLoad : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    healthyUnitPrice : BigDecimal
+    bonus : BigDecimal
+    costs : BigDecimal
+    sample : GreenCoffeeSample
+    sampleReady : boolean
+  }
+  class GreenCoffeePurchaseRequest <<record>> {
+    fundId : Long
+    idNumber : String
+    address : String
+    cellphone : String
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    penalty : BigDecimal
+    compKgPrice : BigDecimal
+    shrinkageDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    payment : PurchasePaymentRequest
+    startedAnnouncementNumber : Integer
+  }
+  class GreenCoffeePurchaseResponse <<record>> {
+    id : Long
+    purchaseDate : LocalDate
+    invoiceNumber : Integer
+    agencyId : Long
+    agencyName : String
+    fundId : Long
+    fundCode : String
+    specialType : String
+    productCode : String
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceLoad : BigDecimal
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    cellphone : String
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    greenKg : BigDecimal
+    netKg : BigDecimal
+    healthyUnitPrice : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    bonus : BigDecimal
+    costs : BigDecimal
+    penalty : BigDecimal
+    compKgPrice : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholdingExempt : boolean
+    withholding : BigDecimal
+    shrinkageDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    netToPay : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    createdByUserId : Long
+    sample : GreenCoffeeSample
+    purchasePoint : String
+    prefix : String
+    dianResolution : String
+    resolutionDate : LocalDate
+    resolutionFrom : Integer
+    resolutionTo : Integer
+    validity : Integer
+  }
+  class GreenCoffeeSample <<record>> {
+    totalStoredWeight : BigDecimal
+    wastePercentage : BigDecimal
+    huskWeight : BigDecimal
+    huskPercentage : BigDecimal
+    healthyStoredWeight : BigDecimal
+    factor : BigDecimal
+  }
+}
+package "entity" {
+  class GreenCoffeePurchase {
+    id : Long
+    purchaseDate : LocalDate
+    invoiceNumber : Integer
+    agency : Agency
+    fund : Fund
+    specialType : String
+    productCode : ProductCode
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceLoad : BigDecimal
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    cellphone : String
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    greenKg : BigDecimal
+    netKg : BigDecimal
+    totalStoredWeight : BigDecimal
+    wastePercentage : BigDecimal
+    huskWeight : BigDecimal
+    huskPercentage : BigDecimal
+    healthyStoredWeight : BigDecimal
+    factor : BigDecimal
+    healthyUnitPrice : BigDecimal
+    defectiveUnitPrice : BigDecimal
+    bonus : BigDecimal
+    costs : BigDecimal
+    penalty : BigDecimal
+    compKgPrice : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholdingExempt : boolean
+    withholding : BigDecimal
+    shrinkageDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    netToPay : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    createdByUserId : Long
+    createdAt : Instant
+  }
+}
+package "mapper" {
+  class GreenCoffeePurchaseMapper {
+  }
+}
+package "repository" {
+  interface GreenCoffeePurchaseRepository {
+  }
+}
+package "service" {
+  class GreenCoffeePurchaseCalculation <<record>> {
+    basePriceLoad : BigDecimal
+    greenKg : BigDecimal
+    netKg : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholding : BigDecimal
+    netToPay : BigDecimal
+  }
+  class GreenCoffeePurchaseCalculator {
+    SCALE : static final int
+    HUNDRED : static final BigDecimal
+  }
+  interface GreenCoffeePurchaseService {
+    + create(request) : GreenCoffeePurchaseResponse
+    + correct(id, request) : GreenCoffeePurchaseResponse
+    + previewCorrection(id, request) : GreenCoffeePurchaseCalculation
+    + findById(id) : GreenCoffeePurchaseResponse
+    + preview(request) : GreenCoffeePurchaseCalculation
+    + simulate(request, seller) : GreenCoffeePurchaseCalculation
+    + nextInvoiceNumber() : NextInvoiceNumberResponse
+    + announcementInfo() : AnnouncementInfoResponse
+  }
+  class GreenCoffeeSampleRule {
+  }
+}
+package "service/impl" {
+  class GreenCoffeePurchaseServiceImpl {
+    SPECIAL_TYPE : static final String
+    FUND_CODE : static final String
+    fundRepository : FundRepository
+    productCodeResolver : ProductCodeResolver
+    announcementService : AnnouncementService
+    controlRecordService : ControlRecordService
+    sampleFormulas : DryCoffeePurchaseCalculator
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+    growerService : GrowerService
+    purchaseContextService : PurchaseContextService
+    invoiceConsecutiveService : InvoiceConsecutiveService
+    inventoryMovementService : InventoryMovementService
+    purchasePaymentService : PurchasePaymentService
+    purchaseCorrectionService : PurchaseCorrectionService
+    clock : Clock
+  }
+}
+GreenCoffeePurchaseController --> GreenCoffeePurchaseService
+AnnouncementInfoResponse --> GreenCoffeeSample
+GreenCoffeePurchaseResponse --> GreenCoffeeSample
+GreenCoffeePurchaseRepository ..> GreenCoffeePurchase
+GreenCoffeePurchaseService <|.. GreenCoffeePurchaseServiceImpl
+GreenCoffeePurchaseServiceImpl --> GreenCoffeePurchaseCalculator
+GreenCoffeePurchaseServiceImpl --> GreenCoffeePurchaseMapper
+GreenCoffeePurchaseServiceImpl --> GreenCoffeePurchaseRepository
+@enduml

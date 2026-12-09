@@ -1,0 +1,75 @@
+@startuml clases-purchases-correction
+title Clases — purchases-correction
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class PurchaseCorrectionController {
+    annulmentService : PurchaseAnnulmentService
+    dryCoffeePurchaseService : DryCoffeePurchaseService
+    greenCoffeePurchaseService : GreenCoffeePurchaseService
+    huskPurchaseService : HuskPurchaseService
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+package "dto" {
+  class CorrectedPurchase <<record>> {
+    agencyId : Long
+    fundId : Long
+    specialType : String
+    announcementNumber : String
+    invoiceNumber : Integer
+    purchaseDate : LocalDate
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    cellphone : String
+    withholdingExempt : boolean
+    netKg : BigDecimal
+    grossValue : BigDecimal
+    withholding : BigDecimal
+  }
+  class PurchaseCorrection <<record>> {
+    module : AnnulmentModule
+    id : Long
+    purchase : CorrectedPurchase
+    context : PurchaseContext
+    before : Map<String, String>
+  }
+}
+package "repository" {
+  class PurchaseCorrectionRepository {
+    TRACE_COLUMNS : static final String
+    jdbc : NamedParameterJdbcTemplate
+  }
+}
+package "service" {
+  interface PurchaseCorrectionService {
+    + start(module, id, address, cellphone) : PurchaseCorrection
+    + settle(correction, netKg, payment) : void
+    + close(correction) : void
+  }
+}
+package "service/impl" {
+  class PurchaseCorrectionServiceImpl {
+    annulmentService : PurchaseAnnulmentService
+    currentAgencyProvider : CurrentAgencyProvider
+    securityUtils : SecurityUtils
+    agencyRepository : AgencyRepository
+    fundRepository : FundRepository
+    productCodeResolver : ProductCodeResolver
+    announcementService : AnnouncementService
+    announcementQuotaService : AnnouncementQuotaService
+    controlRecordService : ControlRecordService
+    dailyTotals : GrowerDailyTotalsRepository
+    history : ChangeHistoryService
+  }
+}
+PurchaseCorrection --> CorrectedPurchase
+PurchaseCorrectionService <|.. PurchaseCorrectionServiceImpl
+PurchaseCorrectionServiceImpl --> PurchaseCorrectionRepository
+@enduml

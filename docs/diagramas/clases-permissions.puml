@@ -1,0 +1,60 @@
+@startuml clases-permissions
+title Clases — permissions
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class PermissionController {
+  }
+}
+package "dto" {
+  class PermissionGrantRequest <<record>> {
+    userId : Long
+    screens : List<Screen>
+  }
+  class PermissionResponse <<record>> {
+    screen : Screen
+    grantedAt : OffsetDateTime
+  }
+}
+package "entity" {
+  class Permission {
+    id : Long
+    userId : Long
+    grantedBy : Long
+    grantedAt : OffsetDateTime
+  }
+  enum Screen {
+    label : String
+  }
+}
+package "repository" {
+  interface PermissionRepository {
+    + findByUserIdOrderByScreen(userId) : List<Permission>
+    + findByUserIdAndScreen(userId, screen) : Optional<Permission>
+  }
+}
+package "service" {
+  interface PermissionService {
+    + list(userId) : List<PermissionResponse>
+    + grant(userId, screens) : List<PermissionResponse>
+    + revoke(userId, screen) : void
+  }
+}
+package "service/impl" {
+  class PermissionServiceImpl {
+    userRepository : UserRepository
+    securityUtils : SecurityUtils
+    history : ChangeHistoryService
+  }
+}
+PermissionController --> PermissionService
+PermissionGrantRequest --> Screen
+PermissionResponse --> Screen
+Permission --> Screen
+PermissionRepository ..> Permission
+PermissionService <|.. PermissionServiceImpl
+PermissionServiceImpl --> PermissionRepository
+@enduml

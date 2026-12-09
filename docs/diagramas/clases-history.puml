@@ -1,0 +1,67 @@
+@startuml clases-history
+title Clases — history
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class ChangeHistoryController {
+    MAX_PAGE_SIZE : static final int
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+package "dto" {
+  class ChangeHistoryEntry <<record>> {
+    id : Long
+    at : OffsetDateTime
+    username : String
+    entity : String
+    entityId : Long
+    action : String
+    agencyName : String
+    before : Map<String, String>
+    after : Map<String, String>
+  }
+  class ChangeHistoryFilter <<record>> {
+    entity : String
+    agencyId : Long
+    userId : Long
+    from : LocalDate
+    to : LocalDate
+    page : int
+    size : int
+  }
+  class ChangeHistoryPage <<record>> {
+    items : List<ChangeHistoryEntry>
+    total : long
+  }
+}
+package "repository" {
+  class ChangeHistoryRepository {
+    FIELDS : static final TypeReference<Map<String, String>>
+    COLOMBIAN_DAY : static final String
+    WHERE : static final String
+    jdbc : NamedParameterJdbcTemplate
+    json : JsonMapper
+  }
+}
+package "service" {
+  interface ChangeHistoryService {
+    + record(entity, entityId, action, agencyId, before, after) : void
+    + search(filter) : ChangeHistoryPage
+  }
+  class Snapshots {
+  }
+}
+package "service/impl" {
+  class ChangeHistoryServiceImpl {
+    securityUtils : SecurityUtils
+  }
+}
+ChangeHistoryController --> ChangeHistoryService
+ChangeHistoryPage --> ChangeHistoryEntry
+ChangeHistoryService <|.. ChangeHistoryServiceImpl
+ChangeHistoryServiceImpl --> ChangeHistoryRepository
+@enduml

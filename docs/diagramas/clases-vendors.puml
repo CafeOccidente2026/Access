@@ -1,0 +1,186 @@
+@startuml clases-vendors
+title Clases — vendors
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class NessQuotaUploadController {
+  }
+  class VendorController {
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+  }
+}
+package "dto" {
+  class AssociatePage <<record>> {
+    position : long
+    total : long
+    associate : AssociateResponse
+  }
+  class AssociateResponse <<record>> {
+    idNumber : String
+    firstName : String
+    secondName : String
+    lastName : String
+    secondLastName : String
+    agencyName : String
+    birthDate : LocalDate
+    birthPlace : String
+    maritalStatus : String
+    coffeeIdCard : String
+    address : String
+    phone : String
+    affiliationDate : LocalDate
+    actNumber : String
+    accepted : Boolean
+    eligible : Boolean
+    withdrawn : boolean
+    deceased : boolean
+    observation : String
+    growerType : String
+    transportCompany : String
+    vehiclePlate : String
+    exported : Boolean
+    isAssociation : Boolean
+    isNew : Boolean
+    cityCode : String
+    sex : String
+    country : String
+  }
+  class BeneficiaryRow <<record>> {
+    agencyName : String
+    purchaseDate : LocalDate
+    fundCode : String
+    invoiceNumber : Integer
+    idNumber : String
+    firstName : String
+    lastName : String
+    greenKg : BigDecimal
+    netKg : BigDecimal
+    healthyPercentage : BigDecimal
+    grossValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    freightDiscount : BigDecimal
+    withholding : BigDecimal
+    otherDiscounts : BigDecimal
+    netToPay : BigDecimal
+    specialType : String
+    productCode : String
+  }
+  class NessQuotaBalanceRow <<record>> {
+    idNumber : String
+    names : String
+    program : String
+    quota : BigDecimal
+    invoicedKg : BigDecimal
+    balance : BigDecimal
+  }
+  class NessQuotaFile <<record>> {
+    lines : List<NessQuotaRow>
+    errors : List<String>
+    warnings : List<String>
+  }
+  class NessQuotaPage <<record>> {
+    rows : List<NessQuotaRow>
+    total : long
+  }
+  class NessQuotaRow <<record>> {
+    idNumber : String
+    names : String
+    program : String
+    quota : BigDecimal
+  }
+  class NessQuotaUploadRecord <<record>> {
+    id : Long
+    date : OffsetDateTime
+    username : String
+    fileName : String
+    rows : int
+    added : int
+    changed : int
+    unchanged : int
+    removed : int
+  }
+  class NessQuotaUploadResult <<record>> {
+    errors : List<String>
+    warnings : List<String>
+    rows : int
+    added : int
+    changed : int
+    unchanged : int
+    removed : int
+  }
+}
+package "mapper" {
+  class AssociateMapper {
+  }
+}
+package "repository" {
+  class NessQuotaUploadRepository {
+    jdbc : JdbcTemplate
+  }
+  class VendorReadRepository {
+    PURCHASE_START : static final String
+    PURCHASE_MIDDLE : static final String
+    PURCHASE_END : static final String
+    PURCHASE_JOINS : static final String
+    NESS_ID : static final String
+    jdbc : NamedParameterJdbcTemplate
+  }
+}
+package "service" {
+  class NessQuotaFileReader {
+    CEDULA : static final String
+    NOMBRES : static final String
+    PROGRAMA : static final String
+    CUPO : static final String
+    COLUMNS : static final List<String>
+    DIGITS : static final Pattern
+    SPACES : static final Pattern
+  }
+  interface NessQuotaUploadService {
+    + preview(fileName, content) : NessQuotaUploadResult
+    + apply(fileName, content) : NessQuotaUploadResult
+    + history() : List<NessQuotaUploadRecord>
+  }
+  interface VendorReportService {
+    + beneficiary(agencyId, idNumberPrefix, from, to) : List<BeneficiaryRow>
+    + nessQuotas(idNumberPrefix, page) : NessQuotaPage
+    + nessQuotaBalances(agencyId) : List<NessQuotaBalanceRow>
+  }
+  interface VendorService {
+    + create(request, agencyId) : AssociateResponse
+    + associateAt(position) : AssociatePage
+    + findAssociate(idNumber) : AssociatePage
+  }
+}
+package "service/impl" {
+  class NessQuotaUploadServiceImpl {
+    MAX_FILE_NAME : static final int
+    securityUtils : SecurityUtils
+  }
+  class VendorReportServiceImpl {
+  }
+  class VendorServiceImpl {
+    growerRepository : GrowerRepository
+    agencyRepository : AgencyRepository
+    controlRecordRepository : ControlRecordRepository
+    clock : Clock
+  }
+}
+NessQuotaUploadController --> NessQuotaUploadService
+VendorController --> VendorReportService
+VendorController --> VendorService
+AssociatePage --> AssociateResponse
+NessQuotaFile --> NessQuotaRow
+NessQuotaPage --> NessQuotaRow
+NessQuotaUploadService <|.. NessQuotaUploadServiceImpl
+NessQuotaUploadServiceImpl --> NessQuotaFileReader
+NessQuotaUploadServiceImpl --> NessQuotaUploadRepository
+VendorReportService <|.. VendorReportServiceImpl
+VendorReportServiceImpl --> VendorReadRepository
+VendorService <|.. VendorServiceImpl
+@enduml

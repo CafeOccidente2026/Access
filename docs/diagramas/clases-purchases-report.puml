@@ -1,0 +1,91 @@
+@startuml clases-purchases-report
+title Clases — purchases-report
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class PurchaseReportController {
+  }
+}
+package "dto" {
+  class FutureBalanceRow <<record>> {
+    agencyName : String
+    announcementNumber : String
+    announcementDate : LocalDate
+    idNumber : String
+    firstName : String
+    lastName : String
+    announcedKg : BigDecimal
+    deliveredKg : BigDecimal
+    remainingKg : BigDecimal
+    healthyUnitPrice : BigDecimal
+    bonus : BigDecimal
+    specialType : String
+    deliveryDate : LocalDate
+  }
+  class PurchaseReportRow <<record>> {
+    module : String
+    agencyName : String
+    announcementNumber : String
+    specialType : String
+    productCode : String
+    productName : String
+    purchaseDate : LocalDate
+    fundCode : String
+    prefix : String
+    invoiceNumber : Integer
+    idNumber : String
+    firstName : String
+    lastName : String
+    greenKg : BigDecimal
+    netKg : BigDecimal
+    factor : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    freightDiscount : BigDecimal
+    withholding : BigDecimal
+    otherDiscounts : BigDecimal
+    netToPay : BigDecimal
+    paymentMethod : String
+    status : String
+    announcementDate : LocalDate
+    growerFirstName : String
+    growerFirstLastName : String
+    trustedName : String
+  }
+}
+package "repository" {
+  class PurchaseReportRepository {
+    COLUMNS : static final String
+    PURCHASES : static final String
+    REPORT_SELECT : static final String
+    BY_DATE : static final String
+    FUTURE_ANNOUNCEMENT : static final String
+    ANNOUNCEMENT : static final String
+    FUTURE_BALANCE : static final String
+    jdbc : NamedParameterJdbcTemplate
+  }
+}
+package "service" {
+  interface PurchaseReportService {
+    + byDate(from, to) : List<PurchaseReportRow>
+    + futureAnnouncement(announcementNumber, from, to) : List<PurchaseReportRow>
+    + announcement(announcementNumber, from, to) : List<PurchaseReportRow>
+    + futureBalance(announcementNumber) : List<FutureBalanceRow>
+  }
+}
+package "service/impl" {
+  class PurchaseReportServiceImpl {
+    currentAgencyProvider : CurrentAgencyProvider
+    agencyRepository : AgencyRepository
+  }
+}
+PurchaseReportController --> PurchaseReportService
+PurchaseReportService <|.. PurchaseReportServiceImpl
+PurchaseReportServiceImpl --> PurchaseReportRepository
+@enduml

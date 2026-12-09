@@ -1,0 +1,188 @@
+@startuml clases-purchases-husk
+title Clases — purchases-husk
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+package "controller" {
+  class HuskPurchaseController {
+  }
+}
+package "dto" {
+  class AnnouncementInfoResponse <<record>> {
+    fundId : Long
+    productCode : String
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceDryLoad : BigDecimal
+    pointPrice : BigDecimal
+    costs : BigDecimal
+    sampleSize : BigDecimal
+  }
+  class HuskPurchaseRequest <<record>> {
+    fundId : Long
+    idNumber : String
+    address : String
+    cellphone : String
+    almondWeight : BigDecimal
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    shrinkageDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    payment : PurchasePaymentRequest
+    startedAnnouncementNumber : Integer
+  }
+  class HuskPurchaseResponse <<record>> {
+    id : Long
+    purchaseDate : LocalDate
+    invoiceNumber : Integer
+    agencyId : Long
+    agencyName : String
+    fundId : Long
+    fundCode : String
+    specialType : String
+    productCode : String
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceDryLoad : BigDecimal
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    cellphone : String
+    pointPrice : BigDecimal
+    costs : BigDecimal
+    almondWeight : BigDecimal
+    almondPercentage : BigDecimal
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    netKg : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholdingExempt : boolean
+    withholding : BigDecimal
+    shrinkageDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    netToPay : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    createdByUserId : Long
+    purchasePoint : String
+    prefix : String
+    dianResolution : String
+    resolutionDate : LocalDate
+    resolutionFrom : Integer
+    resolutionTo : Integer
+    validity : Integer
+  }
+}
+package "entity" {
+  class HuskPurchase {
+    id : Long
+    purchaseDate : LocalDate
+    invoiceNumber : Integer
+    agency : Agency
+    fund : Fund
+    specialType : String
+    productCode : ProductCode
+    announcementNumber : String
+    announcementDate : LocalDate
+    basePriceDryLoad : BigDecimal
+    idNumber : String
+    firstName : String
+    lastName : String
+    growerType : String
+    address : String
+    cellphone : String
+    pointPrice : BigDecimal
+    costs : BigDecimal
+    almondWeight : BigDecimal
+    almondPercentage : BigDecimal
+    bagsCount : Integer
+    grossKg : BigDecimal
+    tareKg : BigDecimal
+    netKg : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholdingExempt : boolean
+    withholding : BigDecimal
+    shrinkageDiscount : BigDecimal
+    otherDiscounts : BigDecimal
+    netToPay : BigDecimal
+    paymentMethod : String
+    checkNumber : String
+    createdByUserId : Long
+    createdAt : Instant
+  }
+}
+package "mapper" {
+  class HuskPurchaseMapper {
+  }
+}
+package "repository" {
+  interface HuskPurchaseRepository {
+  }
+}
+package "service" {
+  class HuskPurchaseCalculation <<record>> {
+    netKg : BigDecimal
+    almondPercentage : BigDecimal
+    unitPrice : BigDecimal
+    grossValue : BigDecimal
+    inventoryValue : BigDecimal
+    associateContribution : BigDecimal
+    cooperativeDiscount : BigDecimal
+    withholding : BigDecimal
+    netToPay : BigDecimal
+  }
+  class HuskPurchaseCalculator {
+    SCALE : static final int
+    HUNDRED : static final BigDecimal
+  }
+  interface HuskPurchaseService {
+    + create(request) : HuskPurchaseResponse
+    + correct(id, request) : HuskPurchaseResponse
+    + previewCorrection(id, request) : HuskPurchaseCalculation
+    + findById(id) : HuskPurchaseResponse
+    + preview(request) : HuskPurchaseCalculation
+    + simulate(request, seller) : HuskPurchaseCalculation
+    + nextInvoiceNumber() : NextInvoiceNumberResponse
+    + announcementInfo() : AnnouncementInfoResponse
+  }
+}
+package "service/impl" {
+  class HuskPurchaseServiceImpl {
+    SPECIAL_TYPE : static final String
+    FUND_CODE : static final String
+    fundRepository : FundRepository
+    productCodeResolver : ProductCodeResolver
+    announcementService : AnnouncementService
+    controlRecordService : ControlRecordService
+    securityUtils : SecurityUtils
+    currentAgencyProvider : CurrentAgencyProvider
+    growerService : GrowerService
+    purchaseContextService : PurchaseContextService
+    invoiceConsecutiveService : InvoiceConsecutiveService
+    inventoryMovementService : InventoryMovementService
+    purchasePaymentService : PurchasePaymentService
+    purchaseCorrectionService : PurchaseCorrectionService
+    clock : Clock
+  }
+}
+HuskPurchaseController --> HuskPurchaseService
+HuskPurchaseRepository ..> HuskPurchase
+HuskPurchaseService <|.. HuskPurchaseServiceImpl
+HuskPurchaseServiceImpl --> HuskPurchaseCalculator
+HuskPurchaseServiceImpl --> HuskPurchaseMapper
+HuskPurchaseServiceImpl --> HuskPurchaseRepository
+@enduml
