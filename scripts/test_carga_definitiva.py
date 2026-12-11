@@ -83,7 +83,8 @@ def check_resolution_only_warns():
     assert lines[0] == "  AVISO: la resolucion DIAN 18764074877563 de Ancuya no sirve el 2026-12-14:"
     assert "vencio el 2026-07-11" in lines[1]
     assert resolution_message("Linares", "1876", date(2026, 12, 14), []) == (
-        0, ["  Linares: resolucion DIAN 1876 vigente el 2026-12-14."])
+        0, ["  Linares: resolucion DIAN 1876 vigente el 2026-12-14.",
+            "  RESOLUCION: resolucion DIAN 1876: vigente el 2026-12-14"])
     log = "\n".join(["Respaldo: omitido", *lines, "  Se corrige en Access o se reingresa en la web."])
     assert resolution_warnings(log) == ["Ancuya: resolucion 18764074877563: vencio el 2026-07-11 (expedida el"
                                         " 2024-07-11, 24 meses)"]

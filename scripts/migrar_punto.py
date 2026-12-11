@@ -72,6 +72,9 @@ CORRECTIONS = {}
 EXCLUDED = {}
 CORRECTED = {}
 REMISSION_COUNTER_KEY = ("consecutivo_remision", "")
+# Acciones de correcciones.csv sobre la agencia (anexo 3, 11-dic): no son de un registro de Access.
+AGENCY_ACTIONS = ("fijar_prefijo", "desactivar_agencia")
+PAYMENT_ACTIONS = ("sin_pago", "pago_efectivo", "pago_tal_cual", "pago_cheque")
 CORRECTION_TABLES = ("anuncios", "asociados", "caja", "cajamenor", "compras_a_futuro", "compras", "cupos",
                      "empaque", "inventario", "suministros")
 
@@ -115,6 +118,9 @@ def corrections_for(rows, point):
         Caja; se carga con su neto en EFECTIVO (la Caja de la web queda por debajo de la de Access en ese neto).
       - pago_tal_cual (tabla COMPRAS, 26-nov): el pago de Access no cuadra con el neto y se carga como esta, con su
         desglose de Access.
+      - pago_cheque (tabla COMPRAS, 11-dic, anexo 3 caso 50): el area la da por pagada con el cheque `valor`; se carga
+        con todo su neto en cheque (queda en Suministros y no en Caja).
+    fijar_prefijo y desactivar_agencia son de la agencia, no del punto: las aplica carga_definitiva.py al empezar.
     Una fila que no se entiende detiene la carga.
     """
     tables = {simple_name(t): t for t in CORRECTION_TABLES}
@@ -123,6 +129,8 @@ def corrections_for(rows, point):
         if simple_name(row.get("punto")) != simple_name(point):
             continue
         action = s(row, "accion").lower()
+        if action in AGENCY_ACTIONS:
+            continue
         if action == "fijar_remision":
             if not s(row, "valor").isdigit() or not s(row, "motivo"):
                 raise SystemExit(f"correcciones.csv: fijar_remision necesita un valor numerico y motivo: {row}")
@@ -132,7 +140,8 @@ def corrections_for(rows, point):
         ident = s(row, "id_access")
         valid = table is not None and ident.isdigit() and s(row, "motivo") and (
             action == "excluir" or (action == "corregir" and s(row, "campo") and s(row, "valor"))
-            or (action in ("sin_pago", "pago_efectivo", "pago_tal_cual") and table == "compras"))
+            or (action in ("sin_pago", "pago_efectivo", "pago_tal_cual") and table == "compras")
+            or (action == "pago_cheque" and table == "compras" and s(row, "valor").isdigit()))
         if not valid:
             raise SystemExit("correcciones.csv: fila no valida (tabla de la carga, Id de Access numerico, motivo y"
                              f" accion 'excluir', 'corregir' con campo y valor, o 'fijar_remision'): {row}")
@@ -143,10 +152,44 @@ def corrections_for(rows, point):
 UNPAID = "SIN PAGO"
 
 
+def purchase_state(row):
+    """VALIDA, ANULADA o None (Forma_de_Pago vacia). 11-dic (anexo 3, caso 49): los Access viejos (Ancuya, Mallama,
+    Pasto Las Lunas) guardan ahi la forma de pago (EFECTIVO, CHEQUE...): son compras VALIDAS pagadas asi."""
+    state = s(row, "forma_de_pago")
+    if state == "ANULADA":
+        return "ANULADA"
+    return "VALIDA" if state else None
+
+
+# Desglose del pago en Access. Los Access viejos no tienen estas columnas (caso 49): sale de Forma_de_Pago.
+PAYMENT_PARTS = ("fpef", "fpch", "fptx", "fpdat")
+OLD_PAYMENT_PART = {"EFECTIVO": "fpef", "CHEQUE": "fpch", "TRANSFERENCIA": "fptx", "DATAFONO": "fpdat"}
+
+
+def payment_parts(row):
+    """[efectivo, cheque, transferencia, datafono] de la compra. pago_cheque (caso 50): todo el neto en cheque. En un
+    Access viejo, el neto va a la forma de Forma_de_Pago (una anulada, en 0); una forma que no se conoce detiene."""
+    net = parse_decimal(row.get("neto_a_pagar"))
+    if payment_action(row) == "pago_cheque":
+        return [Decimal(0), net, Decimal(0), Decimal(0)]
+    if any(k in row for k in PAYMENT_PARTS):
+        return [parse_decimal(s(row, k)) for k in PAYMENT_PARTS]
+    parts = [Decimal(0)] * 4
+    if purchase_state(row) != "VALIDA":
+        return parts
+    part = OLD_PAYMENT_PART.get(s(row, "forma_de_pago"))
+    if part is None:
+        note_stop("Compra de un Access viejo con una forma de pago que no se conoce",
+                  f"factura {s(row, 'factura')} (Id {s(row, 'id_access') or '?'}), {s(row, 'forma_de_pago')!r}")
+        return parts
+    parts[PAYMENT_PARTS.index(part)] = net
+    return parts
+
+
 def unknown_payment_state(row):
     """28-nov (Sandona): Forma_de_Pago vacia en Access no se supone VALIDA ni ANULADA. Se lista y detiene la carga; se
     resuelve con correcciones.csv ("corregir", campo Forma_de_Pago), que read_csv ya aplico a la fila."""
-    if s(row, "forma_de_pago") in ("VALIDA", "ANULADA"):
+    if purchase_state(row) is not None:
         return False
     note_stop("Compra con Forma_de_Pago vacia o desconocida en Access (se corrige con correcciones.csv)",
               f"Id {s(row, 'id_access') or '?'}, factura {s(row, 'factura')}, {s(row, 'fecha_compra')[:10]}, Forma_de_Pago"
@@ -179,12 +222,12 @@ def payment_action(row):
     """Accion de pago de correcciones.csv para la compra (sin_pago, pago_efectivo o pago_tal_cual); None si no hay."""
     fix = CORRECTIONS.get(("compras", s(row, "id_access")))
     action = s(fix, "accion").lower() if fix else ""
-    return action if action in ("sin_pago", "pago_efectivo", "pago_tal_cual") else None
+    return action if action in PAYMENT_ACTIONS else None
 
 
 def split_parts(row, net, action):
     """Desglose (efectivo, cheque, transferencia, datafono) de Access; None si no suma el neto, salvo pago_tal_cual."""
-    parts = [parse_decimal(s(row, k)) for k in ("fpef", "fpch", "fptx", "fpdat")]
+    parts = payment_parts(row)
     return parts if sum(parts) == net or action == "pago_tal_cual" else None
 
 
@@ -934,11 +977,14 @@ def payment_of(row):
     marcada "sin_pago" en correcciones.csv queda "SIN PAGO" (25-nov)."""
     if unpaid_purchase(row):
         return UNPAID, None
-    if parse_decimal(row.get("fpch")) > 0:
+    parts = payment_parts(row)
+    if payment_action(row) == "pago_cheque":
+        return "CHEQUE", cheque_text(CORRECTIONS[("compras", s(row, "id_access"))].get("valor"))
+    if parts[1] > 0:
         return "CHEQUE", cheque_text(row.get("numcheque"))
     # 26-nov: pagada solo por transferencia (o solo con datafono) no es EFECTIVO. El datafono necesita su cuenta por
     # cobrar, que Access no tiene: detiene la carga en vez de inventarla.
-    used = [k for k in ("fpef", "fptx", "fpdat") if parse_decimal(row.get(k)) > 0]
+    used = [k for k, part in zip(PAYMENT_PARTS, parts) if part > 0 and k != "fpch"]
     if used == ["fptx"]:
         return "TRANSFERENCIA", None
     if used == ["fpdat"]:
@@ -1079,7 +1125,7 @@ def inventory_rows(rows):
 def entry_balance(row, purchase):
     """Saldo disponible del movimiento para Registrar Salidas: sus kilos si la compra sigue sin remesar (Plano = f) y
     valida; 0 si ya salio en una remesa, si esta anulada o si no hay compra (saldo que viene del anio anterior)."""
-    if purchase is None or s(purchase, "plano") == "t" or s(purchase, "forma_de_pago") != "VALIDA":
+    if purchase is None or s(purchase, "plano") == "t" or purchase_state(purchase) != "VALIDA":
         return Decimal(0)
     return parse_decimal(row.get("kilos_netos"))
 
@@ -1221,7 +1267,7 @@ def payment_mismatches(purchases, cash_rows, supply_rows, unpaid=frozenset(), ca
                    Decimal(0))
         checks = sum((parse_decimal(r.get("vr_gastos_o_comp")) - parse_decimal(r.get("valor_suministro"))
                       for r in supply.get(invoice, [])), Decimal(0))
-        net, cheque = parse_decimal(c.get("neto_a_pagar")), parse_decimal(c.get("fpch"))
+        net, cheque = parse_decimal(c.get("neto_a_pagar")), payment_parts(c)[1]
         if paid == net and checks == cheque:
             continue
         if (invoice in unpaid or invoice in cash_paid) and paid == 0 and checks == 0:
@@ -1243,13 +1289,14 @@ def check_payments():
     purchases = read_csv("compras_migrar.csv")
     unpaid = [c for c in purchases if unpaid_purchase(c)]
     labels = {"pago_efectivo": "PAGADAS EN EFECTIVO sin registro en Caja de Access",
-              "pago_tal_cual": "con su pago TAL CUAL Access (no cuadra con el neto)"}
+              "pago_tal_cual": "con su pago TAL CUAL Access (no cuadra con el neto)",
+              "pago_cheque": "PAGADAS CON CHEQUE (en Suministros y no en Caja)"}
     for action, label in labels.items():
         listed = [c for c in purchases if payment_action(c) == action]
         print(f"  compras {label} por correcciones.csv: {len(listed)}")
         for c in listed:
             fix = CORRECTIONS[("compras", s(c, "id_access"))]
-            parts = ", ".join(f"{k} {s(c, k)}" for k in ("fpef", "fpch", "fptx", "fpdat") if parse_decimal(s(c, k)))
+            parts = ", ".join(f"{k} {v}" for k, v in zip(PAYMENT_PARTS, payment_parts(c)) if v)
             print(f"    factura {s(c, 'factura')} (Id {s(c, 'id_access')}, {s(c, 'fecha_compra')[:10]}, neto"
                   f" {s(c, 'neto_a_pagar')}, desglose de Access: {parts or 'en 0'}) ({s(fix, 'motivo')};"
                   f" confirmo: {s(fix, 'confirmado_por') or 'PENDIENTE'})")
@@ -1354,11 +1401,7 @@ def load_manual_cash_entries(cur, agency_id, desde):
                                    for t in PURCHASE_TABLES), {"a": agency_id})
     invoices = {str(r[0]) for r in cur.fetchall()}
 
-    supply_checks = {}
-    for row in read_csv("suministros_migrar.csv"):
-        if s(row, "forma_de_pago") == "CHEQUE":
-            key = (s(row, "id_transaccion"), parse_decimal(s(row, "vr_gastos_o_comp")))
-            supply_checks[key] = supply_checks.get(key, 0) + 1
+    supply_checks = supply_check_copies(read_csv("suministros_migrar.csv"))
 
     existing = {}
     for table in ("movimientos_caja", "suministros"):
@@ -1378,18 +1421,10 @@ def load_manual_cash_entries(cur, agency_id, desde):
         inflow = parse_decimal(s(row, "entradas"))
         outflow = parse_decimal(s(row, "salidas"))
         check = cheque_text(row.get("cheque"))
-        method = s(row, "forma_de_pago")
-        table = "movimientos_caja"
-        copy_key = (transaction_id, inflow if inflow > 0 else outflow)
-        if check and supply_checks.get(copy_key, 0) > 0:
-            supply_checks[copy_key] -= 1
-            method = "CHEQUE"
-            if outflow > 0:
-                table = "suministros"
+        table, method, entry_date, created = cash_entry_target(row, supply_checks)
         if ledger_fund(row) is None:
             note_stop("Caja con un fondo que no es RP ni LF", discard_detail(row, inflow, outflow))
             continue
-        entry_date = parse_date(s(row, "fecha"))
         ids = existing.get((table, transaction_id, entry_date, inflow, outflow, check))
         if ids:
             entry_id = ids.pop(0)
@@ -1399,7 +1434,7 @@ def load_manual_cash_entries(cur, agency_id, desde):
                 " entradas, salidas, forma_pago, numero_cheque, creado_en)"
                 " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                 (transaction_id, agency_id, fund_by_code[ledger_fund(row)], entry_date, s(row, "cedula"),
-                 s(row, "detalle") or None, inflow, outflow, method, check, parse_timestamp(s(row, "fecha"))),
+                 s(row, "detalle") or None, inflow, outflow, method, check, created),
             )
             entry_id = cur.fetchone()[0]
         if s(row, "rel_cheques") == "t":
@@ -1410,6 +1445,32 @@ def load_manual_cash_entries(cur, agency_id, desde):
         counts[(table, method)] = counts.get((table, method), 0) + 1
     for (table, method), n in sorted(counts.items()):
         print(f"  {table} {method}: {n} movimientos manuales de Caja.")
+
+
+def supply_check_copies(supply_rows):
+    """{(Id_Transaccion, valor): [filas CHEQUE de Suministros]}: las que Access copio entre Caja y Suministros."""
+    copies = {}
+    for row in supply_rows:
+        if s(row, "forma_de_pago") == "CHEQUE":
+            copies.setdefault((s(row, "id_transaccion"), parse_decimal(s(row, "vr_gastos_o_comp"))), []).append(row)
+    return copies
+
+
+def cash_entry_target(row, copies):
+    """(tabla, forma de pago, fecha, creado_en) de una fila manual de Caja. Un cheque con su copia en Suministros es
+    CHEQUE; si es una salida, se guarda en suministros. 11-dic (anexo 3, caso 51): con la fecha de la fila de
+    Suministros, para que load_supplies_petty_cash_and_packaging la reconozca y no la guarde otra vez cuando Access
+    tiene las dos copias con fechas distintas (el saldo de Suministros quedaba por debajo del de Access). Consume la
+    copia."""
+    inflow, outflow = parse_decimal(s(row, "entradas")), parse_decimal(s(row, "salidas"))
+    table, method, dated = "movimientos_caja", s(row, "forma_de_pago"), row
+    matches = copies.get((s(row, "id_transaccion"), inflow if inflow > 0 else outflow))
+    if cheque_text(row.get("cheque")) and matches:
+        supply = matches.pop(0)
+        method = "CHEQUE"
+        if outflow > 0:
+            table, dated = "suministros", supply
+    return table, method, parse_date(s(dated, "fecha")), parse_timestamp(s(dated, "fecha"))
 
 
 # Fondos de la web. Un fondo de Access que no es uno de estos detiene la carga (25-nov: no se supone).
@@ -1536,7 +1597,7 @@ def load_purchase_payment_splits(cur, agency_id, desde):
     purchase_by_invoice = purchases_by_invoice(cur, agency_id, "neto_a_pagar")
     splits = []
     for row in purchase_rows(desde):
-        parts = [parse_decimal(s(row, k)) for k in ("fpef", "fpch", "fptx", "fpdat")]
+        parts = payment_parts(row)
         unpaid = unpaid_purchase(row)
         if sum(1 for p in parts if p > 0) < 2 and not unpaid:
             continue

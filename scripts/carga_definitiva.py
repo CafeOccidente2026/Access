@@ -92,13 +92,18 @@ def confirmed_ensayo(answer):
     return answer.strip() == "ENSAYO"
 
 
+def resolution_expiry(issued, months):
+    """Dia en que vence la resolucion: `months` meses despues de expedida (el mismo dia, o el ultimo del mes)."""
+    month = issued.month - 1 + months
+    year, month = issued.year + month // 12, month % 12 + 1
+    return date(year, month, min(issued.day, calendar.monthrange(year, month)[1]))
+
+
 def resolution_problems(issued, months, last_number, next_invoice, day):
     """Por que la resolucion DIAN no sirve el dia `day` (lista vacia = vigente): vencida o sin numeracion."""
     if issued is None or months is None:
         return ["no tiene fecha de resolucion o vigencia"]
-    month = issued.month - 1 + months
-    year, month = issued.year + month // 12, month % 12 + 1
-    expires = date(year, month, min(issued.day, calendar.monthrange(year, month)[1]))
+    expires = resolution_expiry(issued, months)
     problems = [] if day < expires else [f"vencio el {expires} (expedida el {issued}, {months} meses)"]
     if last_number is not None and next_invoice > last_number:
         problems.append(f"la numeracion llega hasta {last_number} y la proxima factura es la {next_invoice}")
@@ -125,6 +130,69 @@ def resolution_report(warnings, day):
             + [f"- {w}" for w in warnings]
             + ["", "La web bloquea la facturacion de esos puntos hasta que el area registre la resolucion vigente en su"
                " Registro de Control.", ""])
+
+
+def resolution_summary(log_text):
+    """De la salida de comprobar_resolucion.py, la linea del informe con la resolucion del punto (11-dic, caso 52)."""
+    for line in log_text.splitlines():
+        if line.startswith("  RESOLUCION: "):
+            return line[len("  RESOLUCION: "):]
+    return "resolucion DIAN: no se pudo leer"
+
+
+def agency_settings(rows, agencies):
+    """[(agencia_id, nombre, columna, valor)] de las filas fijar_prefijo y desactivar_agencia de correcciones.csv
+    (anexo 3, 11-dic). agencies: [(id, nombre, nombre_access)]; el punto se reconoce por cualquiera de los dos nombres.
+    Un punto que no se reconoce o un prefijo que no son 1 a 5 letras mayusculas detiene la carga antes de empezar."""
+    from migrar_punto import simple_name
+
+    found = []
+    for row in rows:
+        action = (row.get("accion") or "").strip().lower()
+        if action not in ("fijar_prefijo", "desactivar_agencia"):
+            continue
+        point = simple_name(row.get("punto"))
+        match = [(aid, name) for aid, name, access in agencies if point in (simple_name(name), simple_name(access))]
+        if len(match) != 1:
+            raise SystemExit(f"correcciones.csv: no se reconoce la agencia del punto '{row.get('punto')}'")
+        if action == "desactivar_agencia":
+            found.append((*match[0], "activa", False))
+            continue
+        prefix = (row.get("valor") or "").strip()
+        if not re.fullmatch(r"[A-ZÑ]{1,5}", prefix):
+            raise SystemExit(f"correcciones.csv: el prefijo de {row.get('punto')} debe ser de 1 a 5 letras: {prefix!r}")
+        found.append((*match[0], "prefijo_punto", prefix))
+    return found
+
+
+# (leer, cambiar) por columna de agencias que toca apply_agency_settings: sentencias fijas, sin texto de afuera.
+AGENCY_UPDATES = {
+    "prefijo_punto": ("SELECT prefijo_punto FROM agencias WHERE id = %s",
+                      "UPDATE agencias SET prefijo_punto = %s WHERE id = %s"),
+    "activa": ("SELECT activa FROM agencias WHERE id = %s", "UPDATE agencias SET activa = %s WHERE id = %s"),
+}
+
+
+def apply_agency_settings(base, rows):
+    """Pone los prefijos y desactiva las agencias de correcciones.csv, despues del respaldo de antes. Devuelve las
+    lineas del informe (antes -> despues). Idempotente: se puede correr otra vez al retomar con --puntos."""
+    import bd
+
+    conn = bd.connect(base, {})
+    lines = []
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, nombre, nombre_access FROM agencias")
+            for agency_id, name, column, value in agency_settings(rows, cur.fetchall()):
+                read, change = AGENCY_UPDATES[column]
+                cur.execute(read, (agency_id,))
+                before = cur.fetchone()[0]
+                cur.execute(change, (value, agency_id))
+                lines.append(f"{name}: {column} {before} -> {value}")
+        conn.commit()
+    finally:
+        conn.close()
+    return lines
 
 
 def estimate_minutes(first_seconds, first_size, sizes):
@@ -252,7 +320,8 @@ def main():
     if not accdbs:
         raise SystemExit(f"No hay archivos .accdb en {args.accdb}.")
     with open(args.correcciones, encoding="utf-8-sig") as f:
-        pending = pending_rows(list(csv.DictReader(f)))
+        correction_list = list(csv.DictReader(f))
+    pending = pending_rows(correction_list)
     if pending and not args.ensayo:
         print("LA CARGA NO EMPIEZA: correcciones.csv tiene correcciones PENDIENTES (se confirman antes):")
         for r in pending:
@@ -278,6 +347,12 @@ def main():
     print(f"  {before} ({bd.verify_dump(before)} tablas con datos)")
 
     report = report_header(stamp, args.base, len(accdbs), args.ensayo, pending)
+    print("=== Agencias (prefijos y agencias inactivas de correcciones.csv)")
+    agency_lines = apply_agency_settings(args.base, correction_list)
+    for line in agency_lines or ["ninguna"]:
+        print(f"  {line}")
+    if agency_lines:
+        report += ["## Agencias (correcciones.csv)", ""] + [f"- {line}" for line in agency_lines] + [""]
     expired = []
     informe = work / f"informe_{kind}_{stamp}.md"
     for number, accdb in enumerate(accdbs, 1):
@@ -303,8 +378,10 @@ def main():
                 comparison = log.read_text(encoding="utf-8").rstrip()
             if step == "resolucion DIAN":
                 expired += resolution_warnings(log.read_text(encoding="utf-8"))
+                resolution = resolution_summary(log.read_text(encoding="utf-8"))
         point_seconds = time.monotonic() - point_started
-        report += [f"## {number}. {point}  ({point_seconds / 60:.1f} min)", "", "```", comparison, "```", ""]
+        report += [f"## {number}. {point}  ({point_seconds / 60:.1f} min)", "", f"Resolucion: {resolution}", "",
+                   "```", comparison, "```", ""]
         if args.medir_primero and number == 1 and len(accdbs) > 1:
             by_size, by_count = estimate_minutes(point_seconds, accdb.stat().st_size, [a.stat().st_size for a in accdbs])
             print(f"\nPRIMER PUNTO: {point} en {point_seconds / 60:.1f} min. Estimado de los {len(accdbs)}:"

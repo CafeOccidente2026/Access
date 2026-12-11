@@ -106,6 +106,8 @@ def main():
     parser.add_argument("--trabajo", required=True)
     parser.add_argument("--antes")
     parser.add_argument("--actual")
+    parser.add_argument("--dejar-base", action="store_true",
+                        help=f"si pasa, deja {DB} limpia para ensayar la carga encima (se borra a mano despues)")
     args = parser.parse_args()
     work = Path(args.trabajo).resolve()
     if ROOT in work.parents or work == ROOT:
@@ -227,6 +229,9 @@ def main():
         print(f"  {t}: {psql(f'SELECT count(*) FROM {t}')}")
     print(f"  historial (usuarios, permisos, agencias, parametros contables): {after['historial']}")
     # Si pasa, no queda nada: la base temporal, lo copiado al contenedor y la carpeta de trabajo (si la creo esta prueba).
+    if args.dejar_base:
+        print(f"La base {DB} queda limpia para ensayar la carga (borrarla al terminar).")
+        return 0
     psql(f"DROP DATABASE {DB}", "postgres")
     subprocess.run(["docker", "exec", CONTAINER, "rm", "-rf", "/tmp/limpieza"], check=True)
     if created_work:
