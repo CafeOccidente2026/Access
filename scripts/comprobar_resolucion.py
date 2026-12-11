@@ -12,7 +12,7 @@ from pathlib import Path
 
 import bd
 import migrar_punto
-from carga_definitiva import resolution_problems
+from carga_definitiva import resolution_expiry, resolution_problems
 
 
 def main():
@@ -28,32 +28,40 @@ def main():
     try:
         with conn.cursor() as cur:
             agency_id, agency = migrar_punto.load_agency(cur)
-            cur.execute("SELECT resolucion_dian, fecha_resolucion, vigencia, hasta_resolucion FROM registros_control"
-                        " WHERE agencia_id = %s AND activo", (agency_id,))
+            cur.execute("SELECT resolucion_dian, fecha_resolucion, vigencia, hasta_resolucion, desde_resolucion"
+                        " FROM registros_control WHERE agencia_id = %s AND activo", (agency_id,))
             found = cur.fetchone()
             cur.execute("SELECT ultimo_numero FROM consecutivos_factura WHERE agencia_id = %s", (agency_id,))
             last_invoice = cur.fetchone()
     finally:
         conn.close()
+    detail = ""
     if found is None:
         problems, number = ["no tiene Registro de Control activo"], "-"
     else:
-        number, issued, months, last_number = found
-        problems = resolution_problems(issued, months, last_number, (last_invoice[0] if last_invoice else 0) + 1,
-                                       args.vigente_al)
-    code, lines = resolution_message(agency, number, args.vigente_al, problems)
+        number, issued, months, last_number, first_number = found
+        next_invoice = (last_invoice[0] if last_invoice else 0) + 1
+        problems = resolution_problems(issued, months, last_number, next_invoice, args.vigente_al)
+        expires = resolution_expiry(issued, months) if issued and months is not None else "-"
+        detail = (f"expedida {issued or '-'}, vence {expires}, del {first_number if first_number is not None else '-'}"
+                  f" al {last_number if last_number is not None else '-'}, proxima {next_invoice}")
+    code, lines = resolution_message(agency, number, args.vigente_al, problems, detail)
     print("\n".join(lines))
     return code
 
 
-def resolution_message(agency, number, day, problems):
-    """(codigo de salida, lineas): vigente, o el AVISO con cada problema. Nunca detiene la carga (9-dic)."""
+def resolution_message(agency, number, day, problems, detail=""):
+    """(codigo de salida, lineas): vigente, o el AVISO con cada problema. Nunca detiene la carga (9-dic). La linea
+    RESOLUCION va siempre: carga_definitiva.py la pone en el informe de cada punto (11-dic, caso 52)."""
+    head = f"resolucion DIAN {number}" + (f" ({detail})" if detail else "")
+    state = f"vigente el {day}" if not problems else f"NO sirve el {day}: " + "; ".join(problems)
+    summary = f"  RESOLUCION: {head}: {state}"
     if not problems:
-        return 0, [f"  {agency}: resolucion DIAN {number} vigente el {day}."]
+        return 0, [f"  {agency}: resolucion DIAN {number} vigente el {day}.", summary]
     return 0, ([f"  AVISO: la resolucion DIAN {number} de {agency} no sirve el {day}:"]
                + [f"    - {problem}" for problem in problems]
                + ["  La web no deja facturar en este punto hasta que el area registre la resolucion vigente en su"
-                  " Registro de Control."])
+                  " Registro de Control.", summary])
 
 
 if __name__ == "__main__":
