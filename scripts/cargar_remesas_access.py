@@ -23,7 +23,8 @@ import pathlib
 from collections import OrderedDict
 
 import bd
-from migrar_punto import LOAD_USER, canonical_access_value, correct_rows, corrections_for, keeps_purchase
+from migrar_punto import (LOAD_USER, canonical_access_value, correct_rows, corrections_for, keeps_purchase,
+                          purchase_state)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "docs" / "legacy-postgres-reference" / "eltambo"
@@ -75,10 +76,11 @@ def plan_remittances(rows):
         if not number:
             held.setdefault("(sin numero)", []).append(f"factura {invoice} remesada sin numero de remesa")
             continue
-        if r["forma_de_pago"] not in ("VALIDA", "ANULADA"):
+        if purchase_state(r) is None:
             # 28-nov (Sandona): vacia no se supone anulada ni valida; se corrige en correcciones.csv (--correcciones).
+            # 11-dic (caso 49): EFECTIVO o CHEQUE de un Access viejo es VALIDA.
             held.setdefault(number, []).append(f"factura {invoice} con Forma_de_Pago vacia en Access")
-        annulled = r["forma_de_pago"] == "ANULADA"
+        annulled = purchase_state(r) == "ANULADA"
         if not annulled and float(r["kilos_netos"] or 0) <= 0:
             held.setdefault(number, []).append(f"factura {invoice} valida sin kilos")
         remittance = plan.setdefault(number, {"fondo": r["fondo"], "fondos": {}, "fecha": r["fecha_compra"],
